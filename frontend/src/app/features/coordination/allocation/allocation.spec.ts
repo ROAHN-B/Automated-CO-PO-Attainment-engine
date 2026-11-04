@@ -1,5 +1,6 @@
 import { CoordinationMockStore } from '../../../core/mocks/coordination.mock';
 import { MockError } from '../../../core/mocks/mock-error';
+import { readXlsx } from '../../../core/mocks/xlsx-lite';
 import { AllocatableSubject } from '../../../core/models/coordination.model';
 
 function errorOf(fn: () => unknown): MockError {
@@ -10,7 +11,7 @@ function errorOf(fn: () => unknown): MockError {
 describe('Subject allocation and completion (API_CONTRACT v2.8 §15.6, §15.7)', () => {
   let store: CoordinationMockStore;
   let s7: string;
-  let faculty: { userId: string; fullName: string; credentialStatus: string }[];
+  let faculty: { userId: string; fullName: string; email: string; credentialStatus: string }[];
 
   const fillPsos = () => {
     const p = store.outcomes('PSO');
@@ -115,6 +116,40 @@ describe('Subject allocation and completion (API_CONTRACT v2.8 §15.6, §15.7)',
         }
         const invited = store.facultyList({ size: 100 }).content.filter(f => mails.some(m => m.to.userId === f.userId));
         expect(invited.every(f => f.credentialStatus === 'ACTIVATED' || f.credentialStatus === 'INVITE_SENT')).toBeTrue();
+      });
+
+      it('logs every set-password email and holds no password, token or link', () => {
+        const invited = store.notifications(s7).filter(m => m.includesSetPasswordLink);
+        const log = store.credentialEmails();
+        expect(invited.length).toBeGreaterThan(0);
+        expect(log.map(e => e.to.userId).sort()).toEqual(invited.map(m => m.to.userId).sort());
+        expect(log.every(e => e.reason === 'ALLOCATION' && e.semester?.semesterNumber === 7 && e.subjects.length > 0)).toBeTrue();
+        expect(JSON.stringify(log)).not.toMatch(/password|token|https?:/i);
+      });
+
+      it('logs a resent invitation without a semester, newest first', () => {
+        const before = store.credentialEmails();
+        store.resendInvite(before[0].to.userId);
+        const after = store.credentialEmails();
+        expect(after.length).toBe(before.length + 1);
+        expect([after[0].reason, after[0].semester, after[0].subjects]).toEqual(['RESEND', undefined, []]);
+      });
+
+      it('exports the faculty sheet with the server’s subjects and hours', async () => {
+        const rows = await readXlsx(await (await fetch(store.facultyExport().downloadUrl)).arrayBuffer());
+        const load = store.facultyLoad().find(l => l.allocations.length)!;
+        const row = rows.find(r => r[2] === load.faculty.email)!;
+        expect(rows[0].slice(-2)).toEqual(['Subjects', 'Weekly Hours']);
+        expect(rows.length).toBe(faculty.length + 1);
+        expect(row[7]).toBe(String(load.weeklyHours));
+        expect(row[6]).toContain(`Semester VII: ${load.allocations[0].courseCode}`);
+        expect(rows.find(r => r[2] === faculty[4].email)!.slice(-2)).toEqual(['', '0']);
+      });
+
+      it('exports the sign-in email log, one row per email', async () => {
+        const rows = await readXlsx(await (await fetch(store.credentialEmailsExport().downloadUrl)).arrayBuffer());
+        expect(rows.length).toBe(store.credentialEmails().length + 1);
+        expect(rows[0]).not.toContain('Password');
       });
 
       it('locks the syllabus, the divisions and deletions', () => {

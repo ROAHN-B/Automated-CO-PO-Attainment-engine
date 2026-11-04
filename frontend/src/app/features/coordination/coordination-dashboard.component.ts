@@ -3,17 +3,19 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AcademicYearOption, CoordinatorOverview, SemesterSetupSummary } from '../../core/models/coordination.model';
+import { AcademicYearOption, CoordinatorOverview, SemesterSetupRecord, SemesterSetupSummary, SemesterType } from '../../core/models/coordination.model';
 import { CoordinationService } from '../../core/services/coordination.service';
 import { WorkspaceError } from '../../core/services/faculty-workspace.service';
 import { BodyPortalDirective } from '../../shared/ui/body-portal.directive';
 import { IconComponent } from '../../shared/ui/icon.component';
-import { SETUP_STEP_LABELS, SETUP_STEP_ORDER, roman, stepNumber, termOf, yearOfStudy } from './setup-steps';
+import { SEMESTER_TYPES, roman, semesterOptions, semesterTypeOf, termOf, yearOfStudy } from './setup-steps';
 
 /**
- * Coordinator dashboard (API_CONTRACT §15.1, CRD-12). One row per semester,
- * III to VIII, with its setup status and the next step; every count and
- * status comes from the backend. Creating a semester setup is CRD-13.
+ * Coordinator dashboard (API_CONTRACT §15.1). The planner goes from semester type
+ * to academic year to semester: a semester with a saved setup opens it (CRD-12 says
+ * which), one without starts the creation dialog (CRD-13), so nothing is overwritten.
+ * Below it: the year's totals and the setups of other years (CRD-34).
+ * Every count and status comes from the backend.
  */
 @Component({
   selector: 'app-coordination-dashboard',
@@ -33,6 +35,28 @@ export class CoordinationDashboardComponent {
   readonly loading = signal(true);
   readonly error = signal<WorkspaceError | null>(null);
 
+  /* ---- planner: semester type → academic year → semester ---- */
+  readonly semesterTypes = SEMESTER_TYPES;
+  readonly semesterType = signal<SemesterType | null>(null);
+  readonly selectedSemester = signal<number | null>(null);
+  readonly options = computed(() => {
+    const type = this.semesterType();
+    return type ? semesterOptions(type) : [];
+  });
+  readonly selectedOption = computed(() => this.options().find(o => o.semesterNumber === this.selectedSemester()) ?? null);
+  readonly selectedTypeInfo = computed(() => this.semesterTypes.find(t => t.type === this.semesterType()) ?? null);
+  readonly selectedYearName = computed(() => this.years().find(y => y.academicYearId === this.yearId())?.name ?? '');
+  /** The overview, once it's the one for the chosen year. */
+  readonly currentOverview = computed(() => {
+    const d = this.data();
+    return d?.academicYear.academicYearId === this.yearId() ? d : null;
+  });
+
+  /* ---- saved setups of other academic years (CRD-34) ---- */
+  readonly records = signal<SemesterSetupRecord[]>([]);
+  readonly recordsError = signal<string | null>(null);
+  readonly otherYearRecords = computed(() => this.records().filter(r => r.academicYear.academicYearId !== this.yearId()));
+
   /* ---- create dialog ---- */
   readonly creating = signal(false);
   readonly saving = signal(false);
@@ -41,14 +65,9 @@ export class CoordinationDashboardComponent {
   hasDivisions = false;
   divisionsText = 'A, B';
 
-  readonly stepLabels = SETUP_STEP_LABELS;
-  readonly totalSteps = SETUP_STEP_ORDER.length;
   roman = roman;
   yearOfStudy = yearOfStudy;
   termOf = termOf;
-
-  /** Semesters still without a setup, for the create dialog. */
-  readonly openSemesters = computed(() => this.data()?.semesters.filter(s => !s.setup).map(s => s.semesterNumber) ?? []);
 
   /** Year-wide sums of the backend's per-semester counts. */
   readonly totals = computed(() => {
@@ -62,19 +81,25 @@ export class CoordinationDashboardComponent {
     };
   });
 
-  /** The earliest semester still in progress: the dashboard's primary action. */
-  readonly next = computed(() => {
-    const s = this.data()?.semesters.find(x => x.setup && x.setup.status !== 'COMPLETED');
-    return s?.setup ? { semesterNumber: s.semesterNumber, setup: s.setup } : null;
-  });
-
   constructor() {
+    const query = this.route.snapshot.queryParamMap;
+    const term = query.get('term');
+    if (term === 'ODD' || term === 'EVEN') {
+      this.semesterType.set(term);
+      const semester = Number(query.get('semester'));
+      if (semesterOptions(term).some(o => o.semesterNumber === semester)) this.selectedSemester.set(semester);
+    }
     this.api.academicYears().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ys => {
         this.years.set(ys);
-        const wanted = this.route.snapshot.queryParamMap.get('year');
+        const wanted = query.get('year');
         this.yearId.set(ys.find(y => y.academicYearId === wanted)?.academicYearId ?? ys.find(y => y.isCurrent)?.academicYearId ?? ys[0]?.academicYearId ?? null);
-        this.load();
+        if (this.yearId()) {
+          this.load();
+          this.loadRecords();
+        } else {
+          this.loading.set(false);
+        }
       },
       error: (e: WorkspaceError) => { this.error.set(e); this.loading.set(false); },
     });
@@ -89,28 +114,49 @@ export class CoordinationDashboardComponent {
     });
   }
 
+  loadRecords(): void {
+    this.recordsError.set(null);
+    this.api.setups().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => this.records.set(r),
+      error: (e: WorkspaceError) => this.recordsError.set(e.message),
+    });
+  }
+
   changeYear(id: string): void {
     this.yearId.set(id);
-    this.router.navigate([], { relativeTo: this.route, queryParams: { year: id }, replaceUrl: true });
+    this.syncUrl();
     this.load();
   }
 
-  /* ---- view helpers (presentation only) ---- */
-
-  stepIndex(s: SemesterSetupSummary): number {
-    return s.status === 'COMPLETED' ? this.totalSteps : stepNumber(s.currentStep);
+  chooseType(type: SemesterType): void {
+    if (type === this.semesterType()) return;
+    this.semesterType.set(type);
+    this.selectedSemester.set(null);
+    this.syncUrl();
   }
 
-  segments(s: SemesterSetupSummary): ('done' | 'current' | 'todo')[] {
-    const at = this.stepIndex(s);
-    return SETUP_STEP_ORDER.map((_, i) =>
-      s.status === 'COMPLETED' || i + 1 < at ? 'done' : i + 1 === at ? 'current' : 'todo');
+  chooseSemester(semesterNumber: number): void {
+    this.selectedSemester.set(semesterNumber);
+    this.syncUrl();
+  }
+
+  /** The saved setup of a semester in the chosen year, if the backend has one. */
+  setupOf(semesterNumber: number): SemesterSetupSummary | null {
+    return this.currentOverview()?.semesters.find(s => s.semesterNumber === semesterNumber)?.setup ?? null;
+  }
+
+  /** Keeps the planner's choices in the URL, so coming back from a setup restores them. */
+  private syncUrl(): void {
+    this.router.navigate([], {
+      relativeTo: this.route, replaceUrl: true,
+      queryParams: { year: this.yearId(), term: this.semesterType(), semester: this.selectedSemester() },
+    });
   }
 
   /* ---- create a semester setup (CRD-13) ---- */
 
-  openCreate(semesterNumber?: number): void {
-    this.newSemester = semesterNumber ?? this.openSemesters()[0] ?? null;
+  openCreate(semesterNumber: number): void {
+    this.newSemester = semesterNumber;
     this.hasDivisions = false;
     this.divisionsText = 'A, B';
     this.createError.set(null);
@@ -128,7 +174,8 @@ export class CoordinationDashboardComponent {
     this.createError.set(null);
     this.api.createSetup({
       academicYearId: yearId,
-      semesterNumber: Number(this.newSemester),
+      semesterNumber: this.newSemester,
+      semesterType: semesterTypeOf(this.newSemester),
       divisions: this.hasDivisions ? this.divisionsText.split(',') : [],
     }).subscribe({
       next: s => {
@@ -136,7 +183,12 @@ export class CoordinationDashboardComponent {
         this.creating.set(false);
         this.router.navigate([s.setupId], { relativeTo: this.route });
       },
-      error: (e: WorkspaceError) => { this.saving.set(false); this.createError.set(e.message); },
+      error: (e: WorkspaceError) => {
+        this.saving.set(false);
+        this.createError.set(e.message);
+        // Someone else created it first: refresh, so the planner offers to open that record.
+        if (e.errorCode === 'SETUP_EXISTS') { this.load(); this.loadRecords(); }
+      },
     });
   }
 }

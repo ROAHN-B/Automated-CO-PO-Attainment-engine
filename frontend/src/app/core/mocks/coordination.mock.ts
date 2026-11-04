@@ -7,10 +7,12 @@
 import { ExportFile, Page } from '../models/common.model';
 import {
   AcademicYearOption, AllocatableSubject, AllocationBoard, AllocationCreate, AllocationNotification, CoordinatorOverview,
-  CourseGroup, FacultyLoad, DECLARATION_STATEMENT, FACULTY_IMPORT_COLUMNS as IMPORT_COLUMNS,
+  CourseGroup, CREDENTIAL_EMAIL_REASON_LABEL, CREDENTIAL_STATUS_LABEL, CredentialEmail, FacultyLoad, DECLARATION_STATEMENT,
+  FACULTY_IMPORT_COLUMNS as IMPORT_COLUMNS,
   FacultyCreate, FacultyField, FacultyImportPreview, FacultyImportResult, FacultyImportRow, FacultyMember, FacultyUpdate,
   LoadDistribution, LoadDistributionUpdate, LoadRow, OutcomeSet, OutcomeSetUpdate, SemesterSetup,
-  SemesterSetupCreate, SemesterSetupSummary, SemesterSetupUpdate, SetupStepKey, SubjectAllocation, SyllabusDeclaration,
+  SemesterSetupCreate, SemesterSetupQuery, SemesterSetupRecord, SemesterSetupSummary, SemesterSetupUpdate, SemesterType,
+  SetupStepKey, SubjectAllocation, SyllabusDeclaration,
 } from '../models/coordination.model';
 import { OutcomeKind, StepState } from '../models/faculty-workspace.model';
 import { ECE_PSOS, semesterFiveRows, semesterSevenRows } from './coordination.seed';
@@ -21,6 +23,7 @@ import { writeXlsx } from './xlsx-lite';
 export const SETUP_SEMESTERS = [3, 4, 5, 6, 7, 8];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const roman = (n: number) => ROMAN[n] ?? String(n);
+const typeOfSemester = (n: number): SemesterType => (n % 2 === 1 ? 'ODD' : 'EVEN');
 
 /** The signed-in coordinator (mock session). */
 export const MOCK_COORDINATOR = { userId: 'user-crd-001', fullName: 'Sneha Kulkarni' };
@@ -128,6 +131,20 @@ export function facultyErrors(f: FacultyCreate): { field: FacultyField; message:
 
 const normaliseHeader = (h: string) => h.trim().toLowerCase().replace(/\s+/g, ' ');
 
+const subjectText = (s: { courseCode: string; courseName: string; division?: string }) =>
+  `${s.courseCode} ${s.courseName}${s.division ? ` (Division ${s.division})` : ''}`;
+
+const sheetDate = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** An .xlsx built in the browser, returned the way the server returns a file (§2.6). */
+function sheetFile(fileId: string, fileName: string, sheetName: string, rows: string[][], widths: number[]): ExportFile {
+  const blob = writeXlsx(sheetName, rows, widths);
+  return {
+    fileId, fileName, mimeType: blob.type, sizeBytes: blob.size,
+    downloadUrl: URL.createObjectURL(blob), expiresAt: new Date(Date.now() + 600_000).toISOString(),
+  };
+}
+
 function seedFaculty(): FacultyMember[] {
   const people: [string, string, string, FacultyMember['credentialStatus']][] = [
     ['Sneha', 'Kulkarni', 'coordinator@wit.edu', 'ACTIVATED'],
@@ -181,6 +198,8 @@ export class CoordinationMockStore {
   /** Groups the department added (CRD-24). */
   private readonly customGroups: CourseGroup[] = [];
   private seq = 0;
+  /** Every set-password email, oldest first (CRD-36). Department-wide because a resend has no semester. */
+  private readonly credentialMails: Omit<CredentialEmail, 'credentialStatus'>[] = [];
   private readonly imports = new Map<string, { preview: FacultyImportPreview; expiresAt: number }>();
 
   /**
@@ -213,7 +232,11 @@ export class CoordinationMockStore {
     give(dspLab, dspTeacher);
     const a = give(micro, 'fac-004');    // Priya Deshpande
     const b = give(microLab, 'fac-003'); // Amit Patil
+    // Amit and Priya got their set-password link with this allocation and have since activated.
+    const invited = ['fac-003', 'fac-004'].map(id => this.facultyRecord(id));
+    invited.forEach(f => { f.credentialStatus = 'NOT_INVITED'; });
     this.completeAllocation(sem5.setupId, { version: sem5.version });
+    invited.forEach(f => { f.credentialStatus = 'ACTIVATED'; });
     this.acceptAllocation(a.allocationId);
     this.acceptAllocation(b.allocationId);
   }
@@ -245,6 +268,27 @@ export class CoordinationMockStore {
     return this.view(this.record(setupId));
   }
 
+  /** CRD-34: the department's saved setups, newest academic year first. */
+  setupList(q: SemesterSetupQuery = {}): SemesterSetupRecord[] {
+    if (q.semesterNumber !== undefined && !SETUP_SEMESTERS.includes(q.semesterNumber)) {
+      throw new MockError(400, 'VALIDATION_FAILED', 'Choose a semester from III to VIII. The first year is set up separately.');
+    }
+    this.checkSemesterType(q.semesterType);
+    if (q.academicYearId) this.year(q.academicYearId);
+    return this.setups
+      .filter(s => !q.academicYearId || s.academicYearId === q.academicYearId)
+      .filter(s => q.semesterNumber === undefined || s.semesterNumber === q.semesterNumber)
+      .filter(s => !q.semesterType || typeOfSemester(s.semesterNumber) === q.semesterType)
+      .map(s => {
+        const y = this.year(s.academicYearId);
+        return {
+          ...this.summary(s), semesterNumber: s.semesterNumber, semesterType: typeOfSemester(s.semesterNumber),
+          academicYear: { academicYearId: y.academicYearId, name: y.name },
+        };
+      })
+      .sort((a, b) => b.academicYear.name.localeCompare(a.academicYear.name) || a.semesterNumber - b.semesterNumber);
+  }
+
   /* ---------------------------------- writes ---------------------------------- */
 
   /** CRD-13 */
@@ -252,6 +296,10 @@ export class CoordinationMockStore {
     const year = this.year(body.academicYearId);
     if (!Number.isInteger(body.semesterNumber) || !SETUP_SEMESTERS.includes(body.semesterNumber)) {
       throw new MockError(400, 'VALIDATION_FAILED', 'Choose a semester from III to VIII. The first year is set up separately.');
+    }
+    this.checkSemesterType(body.semesterType);
+    if (body.semesterType && body.semesterType !== typeOfSemester(body.semesterNumber)) {
+      throw new MockError(400, 'VALIDATION_FAILED', `Semester ${roman(body.semesterNumber)} isn't in the ${body.semesterType.toLowerCase()} term.`);
     }
     if (this.setups.some(s => s.academicYearId === year.academicYearId && s.semesterNumber === body.semesterNumber)) {
       throw new MockError(409, 'SETUP_EXISTS', `Semester ${roman(body.semesterNumber)} of ${year.name} is already set up.`);
@@ -338,16 +386,49 @@ export class CoordinationMockStore {
       throw new MockError(409, 'INVALID_STATE', `${f.fullName} gets an invitation with their first allocation email.`);
     }
     f.credentialStatus = 'INVITE_SENT';
+    this.logCredentialEmail('RESEND', f, []);
     return this.member(f);
   }
 
   /** CRD-16 */
   facultyTemplate(): ExportFile {
-    const blob = writeXlsx('Faculty', [[...IMPORT_COLUMNS]], [18, 18, 32, 18]);
-    return {
-      fileId: 'file-faculty-template', fileName: 'Faculty_import_template.xlsx', mimeType: blob.type,
-      sizeBytes: blob.size, downloadUrl: URL.createObjectURL(blob), expiresAt: new Date(Date.now() + 600_000).toISOString(),
-    };
+    return sheetFile('file-faculty-template', 'Faculty_import_template.xlsx', 'Faculty', [[...IMPORT_COLUMNS]], [18, 18, 32, 18]);
+  }
+
+  /** CRD-35: every faculty member, with what they teach in one academic year. */
+  facultyExport(academicYearId?: string): ExportFile {
+    const year = this.year(academicYearId ?? YEARS.find(y => y.isCurrent)!.academicYearId);
+    const loads = new Map(this.facultyLoad(year.academicYearId).map(l => [l.faculty.userId, l]));
+    const rows = this.facultyList({ size: this.faculty.length }).content.map(f => {
+      const load = loads.get(f.userId);
+      return [
+        f.firstName, f.lastName, f.email, f.phone, f.status === 'ACTIVE' ? 'Active' : 'Inactive', CREDENTIAL_STATUS_LABEL[f.credentialStatus],
+        (load?.allocations ?? []).map(a => `Semester ${roman(a.semesterNumber)}: ${subjectText(a)}`).join('; '),
+        String(load?.weeklyHours ?? 0),
+      ];
+    });
+    return sheetFile(`file-faculty-${year.academicYearId}`, `Faculty_${year.name}.xlsx`, 'Faculty',
+      [['First Name', 'Last Name', 'Email ID', 'Phone Number', 'Status', 'Sign-in', 'Subjects', 'Weekly Hours'], ...rows],
+      [16, 16, 30, 14, 10, 18, 70, 13]);
+  }
+
+  /** CRD-36: newest first. */
+  credentialEmails(): CredentialEmail[] {
+    return structuredClone(this.credentialMails).reverse()
+      .map(m => ({ ...m, credentialStatus: this.facultyRecord(m.to.userId).credentialStatus }));
+  }
+
+  /** CRD-37 */
+  credentialEmailsExport(): ExportFile {
+    const rows = this.credentialEmails().map(m => [
+      m.to.fullName, m.to.email, sheetDate(m.sentAt), CREDENTIAL_EMAIL_REASON_LABEL[m.reason],
+      m.semester ? `Semester ${roman(m.semester.semesterNumber)}, ${m.semester.academicYearName}` : '',
+      m.subjects.map(subjectText).join('; '), sheetDate(m.linkExpiresAt),
+      m.deliveryStatus, CREDENTIAL_STATUS_LABEL[m.credentialStatus],
+    ]);
+    return sheetFile('file-sign-in-emails', 'Faculty_sign_in_emails.xlsx', 'Sign-in emails',
+      [['Name', 'Email ID', 'Sent On', 'Reason', 'Semester', 'Subjects', 'Link Valid Until', 'Delivery', 'Sign-in Now'], ...rows],
+      [22, 30, 22, 24, 22, 70, 22, 10, 18]);
   }
 
   /** CRD-17, before reading: the checks the server makes on the upload itself. */
@@ -854,6 +935,17 @@ export class CoordinationMockStore {
       body: `Dear ${f.fullName},\n\n${intro}\n\n${list}${signIn}\n\nRegards,\n${MOCK_COORDINATOR.fullName}\nCoordinator, ${DEPARTMENT.departmentName}`,
       subjects: structuredClone(subjects), includesSetPasswordLink: invite, status: 'SENT', createdAt: now(),
     });
+    if (invite) {
+      this.logCredentialEmail(kind, f, subjects, { academicYearName: year.name, semesterNumber: rec.semesterNumber });
+    }
+  }
+
+  private logCredentialEmail(reason: CredentialEmail['reason'], f: FacultyMember, subjects: CredentialEmail['subjects'], semester?: CredentialEmail['semester']): void {
+    this.credentialMails.push({
+      emailId: `invite-${++this.seq}`, to: { userId: f.userId, fullName: f.fullName, email: f.email }, reason,
+      ...(semester ? { semester } : {}), subjects: structuredClone(subjects),
+      linkExpiresAt: new Date(Date.now() + 72 * 3_600_000).toISOString(), deliveryStatus: 'SENT', sentAt: now(),
+    });
   }
 
   /* --------------------------------- derivation --------------------------------- */
@@ -972,6 +1064,12 @@ export class CoordinationMockStore {
   private outcomesComplete(): boolean {
     return this.pos.items.length === 11 && this.psos.items.length === 3
       && [...this.pos.items, ...this.psos.items].every(o => o.statement.trim().length > 0);
+  }
+
+  private checkSemesterType(type: SemesterType | undefined): void {
+    if (type !== undefined && type !== 'ODD' && type !== 'EVEN') {
+      throw new MockError(400, 'VALIDATION_FAILED', 'The semester type is ODD or EVEN.');
+    }
   }
 
   private record(setupId: string): SetupRecord {

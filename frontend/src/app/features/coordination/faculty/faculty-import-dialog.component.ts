@@ -5,6 +5,7 @@ import { CoordinationService } from '../../../core/services/coordination.service
 import { WorkspaceError } from '../../../core/services/faculty-workspace.service';
 import { BodyPortalDirective } from '../../../shared/ui/body-portal.directive';
 import { IconComponent } from '../../../shared/ui/icon.component';
+import { saveFile } from './save-file';
 
 type ImportStage = 'pick' | 'reading' | 'preview' | 'importing' | 'done';
 
@@ -242,10 +243,7 @@ export class FacultyImportDialogComponent {
     this.api.facultyTemplate().subscribe({
       next: f => {
         this.templateBusy.set(false);
-        const a = document.createElement('a');
-        a.href = f.downloadUrl;
-        a.download = f.fileName;
-        a.click();
+        saveFile(f);
       },
       error: (e: WorkspaceError) => { this.templateBusy.set(false); this.error.set(e.message); },
     });

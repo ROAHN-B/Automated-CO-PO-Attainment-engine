@@ -75,12 +75,17 @@ COORDINATOR (API_CONTRACT §15)
   and Automation, Civil Engineering. They are data, not code.
 - One semester setup per department + academic year + semester, semesters III to VIII only (first year excluded,
   O-26). Setups are isolated: nothing in one semester's syllabus or allocation affects another.
+- Choosing a semester: semester type (Odd July-December: 3, 5, 7; Even January-June: 4, 6, 8) -> academic year -> SY, TY
+  or BE card. An existing record opens; only a missing one is created. Records of other years stay editable under
+  their existing rules and are never overwritten (API_CONTRACT §15.1.1).
 - Setup steps, server-enforced in order: semester -> faculty -> syllabus load distribution -> POs & PSOs ->
   declaration -> allocation -> complete.
 - Faculty list: belongs to the department, reused every semester. First name, last name, college email (institution
   domain), phone. Typed in a form or imported from Excel (First Name, Last Name, Email ID, Phone Number): the backend
   validates and returns a preview with per-row errors; nothing is imported until the coordinator confirms, and only
-  valid rows are imported. Adding faculty sends no email.
+  valid rows are imported. Adding faculty sends no email. The list shows each person's subjects and weekly hours for the
+  year and exports to Excel; a separate log of set-password emails also exports. It never holds a password, token or
+  link (API_CONTRACT §15.3.1).
 - Syllabus load distribution: the college's table (theory section, laboratory section, totals, grand total). Per row:
   group (PCC, PEC, MDM, RM, OJT, Capstone, or a department-added group), course code (placeholders like EN*3 allowed),
   name, L/T/P, credits, ESE, OE/POE, ISE, ICA. Each column with marks lists its items (category, count, marks each)

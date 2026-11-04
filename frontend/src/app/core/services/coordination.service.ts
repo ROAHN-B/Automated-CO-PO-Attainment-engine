@@ -14,10 +14,10 @@ import { Observable, defer, delay, from, map, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse, ExportFile, Page } from '../models/common.model';
 import {
-  AcademicYearOption, AllocationBoard, AllocationCreate, AllocationNotification, CoordinatorOverview, CourseGroup, FacultyLoad,
+  AcademicYearOption, AllocationBoard, AllocationCreate, AllocationNotification, CoordinatorOverview, CourseGroup, CredentialEmail, FacultyLoad,
   SubjectAllocation, FacultyCreate, FacultyImportPreview, FacultyImportResult,
   FacultyMember, FacultyUpdate, LoadDistribution, LoadDistributionUpdate, OutcomeSet, OutcomeSetUpdate, SemesterSetup,
-  SemesterSetupCreate, SemesterSetupUpdate,
+  SemesterSetupCreate, SemesterSetupQuery, SemesterSetupRecord, SemesterSetupUpdate,
 } from '../models/coordination.model';
 import { OutcomeKind } from '../models/faculty-workspace.model';
 import { coordinationMock } from '../mocks/mock-backend';
@@ -46,6 +46,14 @@ export class CoordinationService {
   overview(academicYearId?: string): Observable<CoordinatorOverview> {
     const params = academicYearId ? new HttpParams({ fromObject: { academicYearId } }) : undefined;
     return this.call(() => this.mock!.overview(academicYearId), () => this.get<CoordinatorOverview>('/coordination/overview', params), 450);
+  }
+
+  /** CRD-34 — GET /coordination/semester-setups (0 or 1 record when both academicYearId and semesterNumber are sent) */
+  setups(q: SemesterSetupQuery = {}): Observable<SemesterSetupRecord[]> {
+    const params = new HttpParams({ fromObject: Object.fromEntries(
+      Object.entries(q).filter(([, v]) => v !== undefined),
+    ) as Record<string, string | number> });
+    return this.call(() => this.mock!.setupList(q), () => this.get<SemesterSetupRecord[]>('/coordination/semester-setups', params), 300);
   }
 
   /** CRD-13 — POST /coordination/semester-setups */
@@ -95,6 +103,22 @@ export class CoordinationService {
   /** CRD-16 — GET /coordination/faculty/import-template */
   facultyTemplate(): Observable<ExportFile> {
     return this.call(() => this.mock!.facultyTemplate(), () => this.get<ExportFile>('/coordination/faculty/import-template'), 300);
+  }
+
+  /** CRD-35 — GET /coordination/faculty/export */
+  facultyExport(academicYearId?: string): Observable<ExportFile> {
+    const params = academicYearId ? new HttpParams({ fromObject: { academicYearId } }) : undefined;
+    return this.call(() => this.mock!.facultyExport(academicYearId), () => this.get<ExportFile>('/coordination/faculty/export', params), 300);
+  }
+
+  /** CRD-36 — GET /coordination/faculty/sign-in-emails */
+  credentialEmails(): Observable<CredentialEmail[]> {
+    return this.call(() => this.mock!.credentialEmails(), () => this.get<CredentialEmail[]>('/coordination/faculty/sign-in-emails'), 300);
+  }
+
+  /** CRD-37 — GET /coordination/faculty/sign-in-emails/export */
+  credentialEmailsExport(): Observable<ExportFile> {
+    return this.call(() => this.mock!.credentialEmailsExport(), () => this.get<ExportFile>('/coordination/faculty/sign-in-emails/export'), 300);
   }
 
   /** CRD-17 — POST /coordination/faculty/import (multipart). Returns a preview; nothing is imported yet. */

@@ -1,7 +1,7 @@
 import { CoordinationMockStore, normaliseDivisions, subjectCount } from '../../core/mocks/coordination.mock';
 import { MockError } from '../../core/mocks/mock-error';
 import { LoadRow } from '../../core/models/coordination.model';
-import { roman, setupSteps, stepFromParam, termOf, yearOfStudy } from './setup-steps';
+import { roman, semesterOptions, semesterTypeOf, setupSteps, stepFromParam, termOf, yearOfStudy } from './setup-steps';
 
 function errorOf(fn: () => unknown): MockError {
   try { fn(); } catch (e) { return e as MockError; }
@@ -64,6 +64,49 @@ describe('Coordinator semester setup (API_CONTRACT v2.8 §15.1)', () => {
       expect(errorOf(() => normaliseDivisions(['A', 'a'])).errorCode).toBe('VALIDATION_FAILED');
       expect(errorOf(() => normaliseDivisions(['Div A'])).errorCode).toBe('VALIDATION_FAILED');
       expect(normaliseDivisions(['', ' c '])).toEqual(['C']);
+    });
+  });
+
+  describe('semester planning (CRD-13, CRD-34)', () => {
+    it('maps each term to its semesters and years', () => {
+      expect(semesterOptions('ODD').map(o => o.label)).toEqual([
+        'SY – Second Year – Semester 3', 'TY – Third Year – Semester 5', 'BE – Final Year – Semester 7',
+      ]);
+      expect(semesterOptions('EVEN').map(o => o.label)).toEqual([
+        'SY – Second Year – Semester 4', 'TY – Third Year – Semester 6', 'BE – Final Year – Semester 8',
+      ]);
+      expect([3, 5, 7].map(semesterTypeOf)).toEqual(['ODD', 'ODD', 'ODD']);
+      expect([4, 6, 8].map(semesterTypeOf)).toEqual(['EVEN', 'EVEN', 'EVEN']);
+    });
+
+    it('refuses a semester type that does not match the number, or an unknown one', () => {
+      const wrong = errorOf(() => store.createSetup({ academicYearId: 'ay-2026-27', semesterNumber: 5, semesterType: 'EVEN' }));
+      expect([wrong.status, wrong.errorCode]).toEqual([400, 'VALIDATION_FAILED']);
+      expect(errorOf(() => store.setupList({ semesterType: 'X' as never })).status).toBe(400);
+      expect(errorOf(() => store.setupList({ semesterNumber: 2 })).status).toBe(400);
+    });
+
+    it('finds a record by year and semester, and lists every year', () => {
+      const earlier = store.createSetup({ academicYearId: 'ay-2025-26', semesterNumber: 4, semesterType: 'EVEN' });
+      const found = store.setupList({ academicYearId: 'ay-2025-26', semesterNumber: 4 });
+      expect(found.map(r => [r.setupId, r.semesterType, r.academicYear.name])).toEqual([[earlier.setupId, 'EVEN', '2025-26']]);
+      expect(store.setupList({ academicYearId: 'ay-2025-26', semesterNumber: 6 })).toEqual([]);
+      expect(store.setupList().map(r => r.academicYear.name)).toEqual(['2026-27', '2025-26']);
+      expect(store.setupList({ semesterType: 'ODD' }).map(r => r.semesterNumber)).toEqual([7]);
+    });
+
+    it('keeps an earlier semester intact and editable when a new one is created', () => {
+      const earlier = store.createSetup({ academicYearId: 'ay-2025-26', semesterNumber: 4, divisions: ['A'] });
+      const next = store.createSetup({ academicYearId: 'ay-2026-27', semesterNumber: 5, divisions: ['B'] });
+      expect(next.setupId).not.toBe(earlier.setupId);
+      expect(store.setup(earlier.setupId).divisions).toEqual(['A']);
+
+      const edited = store.updateSetup(earlier.setupId, { version: earlier.version, divisions: ['A', 'C'] });
+      expect(edited.divisions).toEqual(['A', 'C']);
+      expect(store.setup(next.setupId).divisions).toEqual(['B']);
+      const duplicate = errorOf(() => store.createSetup({ academicYearId: 'ay-2025-26', semesterNumber: 4 }));
+      expect(duplicate.errorCode).toBe('SETUP_EXISTS');
+      expect(store.setup(earlier.setupId).divisions).toEqual(['A', 'C']);
     });
   });
 

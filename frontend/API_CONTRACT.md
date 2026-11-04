@@ -1,7 +1,9 @@
 # API Contract — Automated CO-PO Attainment Engine
 
-**Version 2.8 (draft) · 28 Oct 2026 · Owner: Rohan (frontend)**
+**Version 2.9 (draft) · 4 Nov 2026 · Owner: Rohan (frontend)**
 
+> **New in 2.9:** the coordinator chooses a semester by type, academic year and semester number; an existing record opens instead of being created, and records of other years stay reachable through the new CRD-34 ([§15.1.1](#1511-choosing-a-semester)). The faculty list shows each person's subjects and weekly hours and exports to Excel, and a new log of set-password emails exports too (CRD-35 to CRD-37, [§15.3](#153-faculty-list)).
+>
 > **New in 2.8:** the department **coordinator** prepares each semester: the faculty list (typed or imported from Excel), the **syllabus load distribution** in the college's format with a declaration, the 11 POs and the department's 3 PSOs, and the subject allocation, which emails the faculty; the faculty then **accepts** each subject ([§15](#15-coordination-coordinator-a)). Every subject's assessment plan, lifecycle and workbook columns are generated from its load distribution row ([§8](#8-assessment-plan-a)). Knowledge base and question generation are removed ([§11](#11-removed-knowledge-base--ai-question-generation)).
 >
 > **New in 2.7:** there is no moderator role. After the AI review the faculty downloads the college's **moderation sheet** (Word or PDF, for the hand-written moderation) and **confirms the paper**, which generates a read-only marksheet; finalizing it writes the assessment's columns into the workbook ([§10](#10-question-paper-validation-a--m), [§12](#12-marksheet-structure-a)).
@@ -1932,6 +1934,7 @@ After step 7 the setup tracks acceptance: each allocation is `PENDING_ACCEPTANCE
 | CRD-13 | POST | `/coordination/semester-setups` | `SemesterSetupCreate` | `SemesterSetup` |
 | CRD-14 | GET | `/coordination/semester-setups/{setupId}` | — | `SemesterSetup` |
 | CRD-15 | PATCH | `/coordination/semester-setups/{setupId}` | `{ version, divisions }` | `SemesterSetup` |
+| CRD-34 | GET | `/coordination/semester-setups` | query `academicYearId?`, `semesterNumber?`, `semesterType?` | `SemesterSetupRecord[]` |
 
 ```ts
 interface CoordinatorOverview {
@@ -1958,7 +1961,15 @@ type SetupStepKey = 'FACULTY' | 'SYLLABUS' | 'OUTCOMES' | 'DECLARATION' | 'ALLOC
 interface SemesterSetupCreate {
   academicYearId: ID;
   semesterNumber: number;               // 3..8 → 400 otherwise; 409 SETUP_EXISTS if already created
+  semesterType?: 'ODD' | 'EVEN';        // when sent, must match the number → 400 otherwise
   divisions?: string[];                 // ["A", "B"]; empty = one class without divisions
+}
+
+/** CRD-34: one saved setup of the department, in any academic year. */
+interface SemesterSetupRecord extends SemesterSetupSummary {
+  semesterNumber: number;
+  semesterType: 'ODD' | 'EVEN';         // derived: odd numbers are ODD
+  academicYear: { academicYearId: ID; name: string };
 }
 
 interface SemesterSetup {
@@ -1980,6 +1991,137 @@ interface SemesterSetup {
 - Divisions can change until the allocation is completed (CRD-15); after that **409 `INVALID_STATE`**.
 - Creating the setup creates no subjects; they come from the load distribution.
 
+#### 15.1.1 Choosing a semester
+
+The academic year has two terms. **Odd** runs July to December and **Even** January to June. Academic years are named `2026-27`, and Super Admin creates them (ADM-2).
+
+| Semester type | Year of study | Semester number |
+| --- | --- | --- |
+| `ODD` | SY, Second Year | 3 |
+| `ODD` | TY, Third Year | 5 |
+| `ODD` | BE, Final Year | 7 |
+| `EVEN` | SY, Second Year | 4 |
+| `EVEN` | TY, Third Year | 6 |
+| `EVEN` | BE, Final Year | 8 |
+
+The dashboard asks for the semester type, then the academic year (ACAD-1), then one of that term's three semesters. The semester type isn't stored: it follows from the semester number.
+
+**A semester record is identified by department + academic year + semester number**, and there is at most one. The department is always the signed-in coordinator's, never a parameter.
+
+1. The frontend reads CRD-12 for the chosen year. If `semesters[].setup` is present, the record exists and the frontend opens it by `setupId` (CRD-14). No record is created.
+2. If `setup` is absent, the frontend runs the creation dialog and calls CRD-13.
+3. Two coordinators creating at once: the second gets **409 `SETUP_EXISTS`**, and the frontend reloads CRD-12 and offers to open the existing record.
+
+**Records are never overwritten or deleted.** Creating a semester touches no other record. Every setup stays reachable from CRD-34 and opens through the same workflow, in any academic year. What can still change in a record follows the rules that already apply to it: divisions and the load distribution until the allocation is completed, faculty and reassignment (CRD-7) after it. Correcting a completed semester's syllabus is open **[O-28]**.
+
+**Backend requirements**
+
+- A **unique index** on `{ departmentId, academicYearId, semesterNumber }` on the setups collection. It backs `SETUP_EXISTS` when two creates race; a check before the insert isn't enough.
+- No semester, syllabus or allocation query may read across setups, except CRD-34's listing.
+- No endpoint deletes a setup.
+
+#### 15.1.2 Semester endpoints in detail
+
+All five need `Authorization: Bearer <accessToken>` and the `COORDINATOR` role, and work only on the coordinator's own department. Every one can also return **401 `UNAUTHENTICATED`**, and **403 `FORBIDDEN`** when the caller has no `COORDINATOR` role.
+
+| # | Status | Retrieves or creates |
+| --- | --- | --- |
+| CRD-12 `GET /coordination/overview` | Existing | Retrieves; says which of semesters 3 to 8 have a record in one year |
+| CRD-13 `POST /coordination/semester-setups` | Existing, `semesterType` **new in 2.9** | Creates; never updates |
+| CRD-14 `GET /coordination/semester-setups/{setupId}` | Existing | Retrieves one record for editing |
+| CRD-15 `PATCH /coordination/semester-setups/{setupId}` | Existing | Updates that record in place, by `setupId`; never creates |
+| CRD-34 `GET /coordination/semester-setups` | **New in 2.9** | Retrieves; lists records across years, or finds one |
+
+**CRD-34: list or find semester setups (new)**
+
+| | |
+| --- | --- |
+| Path parameters | None |
+| Query parameters | `academicYearId?`: ID. `semesterNumber?`: 3 to 8. `semesterType?`: `ODD` or `EVEN`. All optional, and combined with AND |
+| Request body | None |
+| Response | **200** `SemesterSetupRecord[]`; a plain array, sorted by academic year (newest first), then semester number. Empty when nothing matches, never 404 |
+| Errors | **400 `VALIDATION_FAILED`**: `semesterNumber` outside 3 to 8, or an unknown `semesterType`. **404 `NOT_FOUND`**: unknown `academicYearId` |
+| Finding one record | Send both `academicYearId` and `semesterNumber`: the array has 0 or 1 items |
+
+```http
+GET /api/v1/coordination/semester-setups?academicYearId=ay-2025-26&semesterNumber=4
+```
+```json
+{
+  "success": true,
+  "data": [{
+    "setupId": "setup-77",
+    "status": "COMPLETED",
+    "currentStep": "COMPLETE",
+    "subjects": { "configured": 8, "assigned": 8, "accepted": 8 },
+    "semesterNumber": 4,
+    "semesterType": "EVEN",
+    "academicYear": { "academicYearId": "ay-2025-26", "name": "2025-26" }
+  }],
+  "timestamp": "2026-11-04T09:30:00Z"
+}
+```
+
+**CRD-13: create a semester setup**
+
+| | |
+| --- | --- |
+| Path and query parameters | None |
+| Request body | `SemesterSetupCreate` |
+| Validation | `academicYearId` must exist. `semesterNumber` is 3 to 8. `semesterType`, when sent, must be `ODD` or `EVEN` and match the number. Each division is 1 to 3 letters or digits (upper-cased), unique, at most 8 |
+| Response | **201** `SemesterSetup` |
+| Errors | **400 `VALIDATION_FAILED`**: any rule above. **404 `NOT_FOUND`**: unknown academic year. **409 `SETUP_EXISTS`**: the record already exists; nothing changes |
+
+```http
+POST /api/v1/coordination/semester-setups
+{ "academicYearId": "ay-2026-27", "semesterNumber": 5, "semesterType": "ODD", "divisions": ["A", "B"] }
+```
+```json
+{ "success": false, "errorCode": "SETUP_EXISTS", "message": "Semester V of 2026-27 is already set up.", "timestamp": "2026-11-04T09:30:00Z" }
+```
+
+**CRD-12: the year's overview**
+
+| | |
+| --- | --- |
+| Path parameters | None |
+| Query parameters | `academicYearId?`; the current year when absent |
+| Response | **200** `CoordinatorOverview`; `semesters` always holds 3 to 8 in order, with `setup` absent when there's no record |
+| Errors | **404 `NOT_FOUND`**: unknown academic year, or none marked current |
+
+```http
+GET /api/v1/coordination/overview?academicYearId=ay-2026-27
+```
+
+**CRD-14: read one record**
+
+| | |
+| --- | --- |
+| Path parameters | `setupId` |
+| Response | **200** `SemesterSetup` |
+| Errors | **403 `FORBIDDEN`**: another department's record. **404 `NOT_FOUND`**: unknown `setupId` |
+
+```http
+GET /api/v1/coordination/semester-setups/setup-77
+```
+
+**CRD-15: update a record's divisions**
+
+| | |
+| --- | --- |
+| Path parameters | `setupId` |
+| Request body | `{ version: number, divisions: string[] }`; same division rules as CRD-13 |
+| Behaviour | Updates the record found by `setupId` and increments `version`. Allocations of a removed division are dropped |
+| Response | **200** `SemesterSetup` |
+| Errors | **400 `VALIDATION_FAILED`**: bad divisions. **403 `FORBIDDEN`**: another department's record. **404 `NOT_FOUND`**: unknown `setupId`. **409 `VERSION_CONFLICT`**: stale `version`. **409 `INVALID_STATE`**: the allocation is completed |
+
+```http
+PATCH /api/v1/coordination/semester-setups/setup-77
+{ "version": 3, "divisions": ["A", "B", "C"] }
+```
+
+The rest of a record is edited through its own endpoints, all keyed by `setupId` or the department: the load distribution (§15.4), POs and PSOs (§15.5), and the allocation (§15.6).
+
 ### 15.2 Departments and scope
 
 The coordinator's department is set by Super Admin when granting the role (ADM-12). The departments at launch are Computer Science, Information Technology, Electronics and Computer Engineering, Mechanical and Automation, and Civil Engineering. They are ordinary records (ADM-3): adding one needs no code change.
@@ -1995,6 +2137,9 @@ The coordinator's department is set by Super Admin when granting the role (ADM-1
 | CRD-16 | GET | `/coordination/faculty/import-template` | — | `.xlsx` file (§2.6) |
 | CRD-17 | POST | `/coordination/faculty/import` | multipart `file` (`.xlsx`) | `FacultyImportPreview` |
 | CRD-18 | POST | `/coordination/faculty/import/{importId}/commit` | — | `FacultyImportResult` |
+| CRD-35 | GET | `/coordination/faculty/export` | query `academicYearId?` | `.xlsx` file (§2.6) |
+| CRD-36 | GET | `/coordination/faculty/sign-in-emails` | — | `CredentialEmail[]` (newest first) |
+| CRD-37 | GET | `/coordination/faculty/sign-in-emails/export` | — | `.xlsx` file (§2.6) |
 
 ```ts
 interface FacultyMember {
@@ -2053,6 +2198,42 @@ interface FacultyImportResult {
 - **Template columns**, in this order: `First Name`, `Last Name`, `Email ID`, `Phone Number`. Column names are matched without regard to case or extra spaces. A wrong file type returns **415**, a file over 2 MB **413**, more than 500 rows **422 `PRECONDITION_FAILED`**.
 - **Adding a faculty member sends no email.** Their account is created as `NOT_INVITED`; the invitation goes out with their first allocation email (§15.7). CRD-4 resends it.
 - Deactivating keeps history; there's no hard delete. An inactive member can't receive new allocations (**422 `PRECONDITION_FAILED`**).
+
+#### 15.3.1 Faculty sheet and sign-in email log (new in 2.9)
+
+**The faculty sheet.** The list screen reads CRD-1 and CRD-30 and shows each person's subjects and weekly hours for one academic year: the setup's year inside a setup, the current year otherwise. Both follow the allocations (§15.6), so a change there shows the next time the list loads. `weeklyHours` stays server-computed.
+
+**CRD-35** exports the whole department, ignoring the screen's search and status filter. One row per faculty member, active or not, in CRD-1's order (last name, then first name):
+
+| Column | Value |
+| --- | --- |
+| First Name, Last Name, Email ID, Phone Number | As in `FacultyMember` |
+| Status | `Active` or `Inactive` |
+| Sign-in | `Not invited yet`, `Invitation sent`, `Account active` or `Invitation expired` |
+| Subjects | The year's allocations, separated by `; `, each as `Semester VII: CS701 Network Security (Division A)`. Empty when there are none |
+| Weekly Hours | CRD-30's `weeklyHours` for that year; `0` when there are none |
+
+**Errors:** **404 `NOT_FOUND`** for an unknown `academicYearId`.
+
+**The sign-in email log.** The server adds one record each time it sends an email with a set-password link: CRD-31, CRD-7 and CRD-32 when the account isn't activated yet, and CRD-4. An email with only a sign-in link isn't logged. The log belongs to the department, not to a setup, because CRD-4 has no semester. Records are never edited or deleted, except `deliveryStatus` as delivery progresses.
+
+```ts
+interface CredentialEmail {
+  emailId: ID;
+  to: { userId: ID; fullName: string; email: string };
+  reason: 'ALLOCATION' | 'REASSIGNED' | 'REMINDER' | 'RESEND';   // RESEND is CRD-4
+  semester?: { academicYearName: string; semesterNumber: number };   // absent for RESEND
+  subjects: { courseCode: string; courseName: string; division?: string }[];   // empty for RESEND
+  linkExpiresAt: IsoDateTime;           // 72 hours after sending
+  deliveryStatus: 'QUEUED' | 'SENT' | 'FAILED';
+  credentialStatus: FacultyMember['credentialStatus'];   // the account's status now, not when it was sent
+  sentAt: IsoDateTime;
+}
+```
+
+**CRD-37** exports the same records with the columns Name, Email ID, Sent On, Reason, Semester, Subjects, Link Valid Until, Delivery and Sign-in Now.
+
+**Never store or return a password, a set-password token or the link itself**, in the log or in either file. All three endpoints need the `COORDINATOR` role and return only the coordinator's own department.
 
 ### 15.4 Syllabus load distribution
 
@@ -2584,6 +2765,16 @@ The HOD workflow isn't specified (`AGENTS.md`). The existing `/analytics/hod-das
 ---
 
 ## 20. Changes
+
+### 2.8 → 2.9 (4 Nov 2026)
+
+| Area | Change | Why |
+| --- | --- | --- |
+| §15.1 Semester setup | New §15.1.1 (choosing a semester, how a record is identified, the unique index) and §15.1.2 (each endpoint in detail, with examples) | Semester planning flow requested by Rohan |
+| §15.1 CRD-34 | **New**: list the department's setups across years, or find one by year and number | Earlier semesters must stay reachable |
+| §15.1 CRD-13 | Optional `semesterType`, refused when it doesn't match the number | Invalid semester types must be rejected |
+| §15.3 CRD-35 | **New**: export the faculty sheet with subjects and weekly hours | The coordinator keeps this sheet in Excel |
+| §15.3 CRD-36, CRD-37 | **New**: department log of set-password emails, and its export | The coordinator needs a record of who was sent sign-in details. It holds no passwords, tokens or links |
 
 ### 2.7 → 2.8 (28 Oct 2026)
 

@@ -2,7 +2,7 @@
  * Presentation helpers for the coordinator's semester setup (API_CONTRACT §15.1).
  * They label and order what the backend returns; they never decide a step's state.
  */
-import { SemesterSetup, SetupStepKey } from '../../core/models/coordination.model';
+import { SemesterSetup, SemesterType, SetupStepKey } from '../../core/models/coordination.model';
 import { StepState } from '../../core/models/faculty-workspace.model';
 
 /** "Semester" is the creation step the UI shows before the backend's steps. */
@@ -52,6 +52,35 @@ export function termOf(semesterNumber: number): string {
   return semesterNumber % 2 === 1 ? 'Odd term' : 'Even term';
 }
 
+export const SEMESTER_TYPES: { type: SemesterType; label: string; months: string }[] = [
+  { type: 'ODD', label: 'Odd Semester', months: 'July – December' },
+  { type: 'EVEN', label: 'Even Semester', months: 'January – June' },
+];
+
+export interface SemesterOption {
+  semesterNumber: number;
+  code: 'SY' | 'TY' | 'BE';
+  yearName: string;
+  /** "SY – Second Year – Semester 3" */
+  label: string;
+}
+
+const STUDY_YEARS = [
+  { code: 'SY', yearName: 'Second Year', odd: 3, even: 4 },
+  { code: 'TY', yearName: 'Third Year', odd: 5, even: 6 },
+  { code: 'BE', yearName: 'Final Year', odd: 7, even: 8 },
+] as const;
+
+/** The semesters a term holds: odd is 3, 5, 7 and even is 4, 6, 8. Semesters 1 and 2 aren't the coordinator's. */
+export function semesterOptions(type: SemesterType): SemesterOption[] {
+  return STUDY_YEARS.map(y => {
+    const semesterNumber = type === 'ODD' ? y.odd : y.even;
+    return { semesterNumber, code: y.code, yearName: y.yearName, label: `${y.code} – ${y.yearName} – Semester ${semesterNumber}` };
+  });
+}
+
+export const semesterTypeOf = (semesterNumber: number): SemesterType => (semesterNumber % 2 === 1 ? 'ODD' : 'EVEN');
+
 export const stepParam = (id: SetupStepId): string => id.toLowerCase();
 
 export function stepFromParam(param: string | null): SetupStepId | null {
@@ -76,5 +105,3 @@ export function setupSteps(setup: SemesterSetup): SetupStepView[] {
   }));
 }
 
-/** 1-based position of a step in the seven shown to the coordinator. */
-export const stepNumber = (id: SetupStepId): number => SETUP_STEP_ORDER.indexOf(id) + 1;

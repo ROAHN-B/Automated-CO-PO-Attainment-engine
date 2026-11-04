@@ -35,10 +35,27 @@ export interface CoordinatorOverview {
   semesters: { semesterNumber: number; setup?: SemesterSetupSummary }[];
 }
 
+export type SemesterType = 'ODD' | 'EVEN';
+
+/** CRD-34: one saved semester setup of the coordinator's department, in any academic year. */
+export interface SemesterSetupRecord extends SemesterSetupSummary {
+  semesterNumber: number;
+  semesterType: SemesterType;
+  academicYear: { academicYearId: ID; name: string };
+}
+
+export interface SemesterSetupQuery {
+  academicYearId?: ID;
+  semesterNumber?: number;
+  semesterType?: SemesterType;
+}
+
 export interface SemesterSetupCreate {
   academicYearId: ID;
   /** 3..8 */
   semesterNumber: number;
+  /** When sent, it must match the semester number: odd numbers are ODD, even numbers EVEN. */
+  semesterType?: SemesterType;
   /** ["A", "B"]; empty = one class without divisions. */
   divisions?: string[];
 }
@@ -91,6 +108,13 @@ export interface FacultyMember {
   allocationCount: number;
   createdAt: IsoDateTime;
 }
+
+export const CREDENTIAL_STATUS_LABEL: Record<CredentialStatus, string> = {
+  NOT_INVITED: 'Not invited yet',
+  INVITE_SENT: 'Invitation sent',
+  ACTIVATED: 'Account active',
+  INVITE_EXPIRED: 'Invitation expired',
+};
 
 export interface FacultyCreate {
   firstName: string;
@@ -367,3 +391,26 @@ export interface AllocationNotification {
   status: 'QUEUED' | 'SENT' | 'FAILED';
   createdAt: IsoDateTime;
 }
+
+/** One set-password email in the department's log (CRD-36). It never holds a password or a token. */
+export interface CredentialEmail {
+  emailId: ID;
+  to: { userId: ID; fullName: string; email: string };
+  /** What sent it. RESEND is the coordinator's "Resend invite" (CRD-4). */
+  reason: 'ALLOCATION' | 'REASSIGNED' | 'REMINDER' | 'RESEND';
+  /** Absent for RESEND, which isn't tied to a semester. */
+  semester?: { academicYearName: string; semesterNumber: number };
+  subjects: { courseCode: string; courseName: string; division?: string }[];
+  linkExpiresAt: IsoDateTime;
+  deliveryStatus: 'QUEUED' | 'SENT' | 'FAILED';
+  /** The account's status now, not when the email went out. */
+  credentialStatus: CredentialStatus;
+  sentAt: IsoDateTime;
+}
+
+export const CREDENTIAL_EMAIL_REASON_LABEL: Record<CredentialEmail['reason'], string> = {
+  ALLOCATION: 'Subject allocation',
+  REASSIGNED: 'Subject reassigned to them',
+  REMINDER: 'Acceptance reminder',
+  RESEND: 'Invitation resent',
+};
