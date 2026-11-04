@@ -1,7 +1,9 @@
 # API Contract — Automated CO-PO Attainment Engine
 
-**Version 2.9 (draft) · 4 Nov 2026 · Owner: Rohan (frontend)**
+**Version 2.10 (draft) · 4 Nov 2026 · Owner: Rohan (frontend)**
 
+> **New in 2.10:** Class Co-ordinators, the official student database, Open Electives and the faculty's review of them ([§21](#21-class-co-ordinators-student-records--open-electives-a)).
+>
 > **New in 2.9:** the coordinator chooses a semester by type, academic year and semester number; an existing record opens instead of being created, and records of other years stay reachable through the new CRD-34 ([§15.1.1](#1511-choosing-a-semester)). The faculty list shows each person's subjects and weekly hours and exports to Excel, and a new log of set-password emails exports too (CRD-35 to CRD-37, [§15.3](#153-faculty-list)).
 >
 > **New in 2.8:** the department **coordinator** prepares each semester: the faculty list (typed or imported from Excel), the **syllabus load distribution** in the college's format with a declaration, the 11 POs and the department's 3 PSOs, and the subject allocation, which emails the faculty; the faculty then **accepts** each subject ([§15](#15-coordination-coordinator-a)). Every subject's assessment plan, lifecycle and workbook columns are generated from its load distribution row ([§8](#8-assessment-plan-a)). Knowledge base and question generation are removed ([§11](#11-removed-knowledge-base--ai-question-generation)).
@@ -68,6 +70,7 @@ This document is the agreement between the Angular frontend and the two backends
 18. [Error codes](#18-error-codes)
 19. [Open questions](#19-open-questions)
 20. [Changes](#20-changes)
+21. [Class Co-ordinators, student records & Open Electives](#21-class-co-ordinators-student-records--open-electives-a)
 
 ---
 
@@ -322,6 +325,9 @@ There is **no moderator role** (removed in 2.7). Paper moderation is done by han
 | §14 Attainment | — | PENDING | ✓ own allocations | ✓ |
 | §15 Coordination | — | — | — | ✓ own department |
 | §16 Admin | ✓ | — | — | — |
+| §21.1 Assign Class Co-ordinators | — | — | — | ✓ own department |
+| §21.2, §21.3 Students and electives | — | — | Only the class's current Class Co-ordinator (a record, not a role) | Only if also that |
+| §21.4 Review student lists | — | — | ✓ subjects they teach | ✓ subjects they teach |
 
 "Own allocations" means the server checks the user is allocated to that offering. The frontend only lists allocated subjects, but **the server must enforce it**.
 
@@ -2717,6 +2723,8 @@ The HOD workflow isn't specified (`AGENTS.md`). The existing `/analytics/hod-das
 | 409 | `VERSION_CONFLICT` | "Someone else saved changes" → reload |
 | 409 | `STAGE_LOCKED` | Show the `message` (what unlocks the step) and link to that step |
 | 409 | `ALREADY_FINALIZED`, `INVALID_STATE`, `ASSESSMENT_IN_USE`, `DUPLICATE_*`, `ALREADY_ALLOCATED`, `SETUP_EXISTS`, `SYLLABUS_LOCKED`, `SYLLABUS_IN_USE`, `ALLOCATION_INCOMPLETE`, `OFFERING_IN_USE` | Inline explanation; confirmation dialog where relevant |
+| 409 | `ALREADY_ASSIGNED`, `STUDENTS_LOCKED`, `STUDENT_RECORDS_INVALID`, `ELECTIVES_LOCKED`, `ELECTIVES_INVALID`, `STALE_REVISION`, `IMPORT_EXPIRED` | Show `message` (§21) |
+| 422 | `SELF_ASSIGNMENT` | Show `message` (§21.1) |
 | 413 | `FILE_TOO_LARGE` | Upload error with the limit in `message` |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Upload error |
 | 422 | `PRECONDITION_FAILED`, `REGENERATION_FAILED`, `BAD_TEMPLATE` | Inline explanation; keeps the user's work |
@@ -2761,10 +2769,27 @@ The HOD workflow isn't specified (`AGENTS.md`). The existing `/analytics/hod-das
 | **O-26** | **First year.** Semesters I and II have a different structure and aren't in the coordinator's scope. Who sets them up, and how? | Team | §15.1, §16 |
 | **O-27** | **Scaled marks.** The items in a column must add up exactly to its total (ISE 40 = 2 tests × 15 + 2 activities × 5). Are ISE tests ever scaled instead, e.g. 3 tests of 30 marks scaled to 40? If so, items need a "scaled to" value. | Team | §15.4, §14.1 |
 | **O-28** | **Mid-semester corrections.** Once the allocation is completed, the load distribution can't change. How is a mistake found mid-semester (e.g. a wrong ICA total) corrected? | Team | §15.4.3 |
+| **O-29** | **Department short names.** `className` needs `E&CE`, `CS` and so on. ADM-3 has only the full name. Add a `shortName`. |
+| **O-30** | **Divisions.** A class is one list and one Class Co-ordinator per year of study, as the brief describes. If a department runs several divisions with a Class Co-ordinator each, the class key needs a division. Confirm with the institution. |
+| **O-31** | **Departmental Co-ordinators as Class Co-ordinators.** The brief says nobody assigns themselves, so a department's only Co-ordinator can't co-ordinate a class of that department. Confirm that's intended. |
+| **O-32** | **What teaching faculty see.** They get roll number, PRN, name and email. Parents' details, phone numbers and addresses stay with the Class Co-ordinator, because teaching doesn't need them. The brief says faculty review "the finalized student database", so confirm this narrower view. Also decide how long this data is kept. |
+| **O-33** | **What counts as an Open Elective.** The load distribution has `PEC`, `MDM` and department-added groups with options, and no "open elective" group. Every row with offered options is treated as an elective here. MDM options are taught by another department ([O-25]), so their faculty can't get a review from this department's allocations. Confirm the groups, and how MDM lists cross departments. |
+| **O-34** | **A revision removes a student who has marks.** Keep the marks and hide the row, or block the removal once marks exist? It changes `N` in attainment already approved. Decide before going live. |
+| **O-35** | **Marks entry before acceptance.** Should marks entry return `409 STAGE_LOCKED` until the faculty member has accepted a list? It would make acceptance a required lifecycle step (§7.1), which isn't confirmed, and existing courses would need a migration. |
 
 ---
 
 ## 20. Changes
+
+### 2.9 → 2.10 (4 Nov 2026)
+
+| Area | Change | Why |
+| --- | --- | --- |
+| §21 New | Class Co-ordinator assignment (CLS-1 to 6), student database (STU-1 to 15), Open Electives (ELE-1 to 10), faculty review (SRF-1 to 5), workbook status (WB-3), backend checklist | Class Co-ordinator feature requested by Rohan |
+| §15.3 CRD-1, CRD-35 | `classCoordinator` field; five new columns | The faculty sheet must show Class Co-ordinator assignments |
+| §13, §14 | Rosters, `studentCount` and `N` come from the accepted revision (§21.5) | One authoritative student list |
+| §4.3, §18 | New rows and error codes | — |
+| §19 | O-29 to O-35 added | — |
 
 ### 2.8 → 2.9 (4 Nov 2026)
 
@@ -2894,3 +2919,610 @@ The HOD workflow isn't specified (`AGENTS.md`). The existing `/analytics/hod-das
 | `/dashboard/metrics`, `/dashboard/courses`, `/dashboard/activity` | `GET /me/dashboard` (FAC-3) | One call, based on offerings |
 | `POST /analysis/report` (AI report narrative) | Not in v2 | Not in confirmed scope. Will be re-added when EP-004 is scheduled |
 | — | New: auth, assessment plan, paper validation, marksheet structure, marks upload, coordination, admin | Confirmed requirements with no contract yet |
+
+---
+
+## 21. Class Co-ordinators, student records & Open Electives **[A]**
+
+**Status: frontend done on the mock; backend not started.** Owner: Abhijeet. `environment.liveAreas` needs a new area when this goes live; the frontend calls are all in `core/services/class-coordination.service.ts`.
+
+### 21.0 Overview
+
+**Three separate responsibilities**
+
+| Who | How it's held | Can do | Can't do |
+| --- | --- | --- | --- |
+| Departmental Co-ordinator | `COORDINATOR` role (§4) | Assign Class Co-ordinators, see their history, everything in §15 | Open a class's student records, unless they are also that class's Class Co-ordinator |
+| Class Co-ordinator | **A record, not a role.** An `ACTIVE` assignment on a normal faculty account for one class and year. No separate login | Manage that class's students and electives, see who accepted | Assign themselves, change subject allocations or semester setup, open another class |
+| Teaching faculty | `FACULTY` role + a completed allocation (§15.6) | Review, accept or query the list for what they teach | Change any student data |
+
+**A class** is one department + year of study (`SY`, `TY`, `BE`) + academic year. `SY` covers semesters 3 and 4, `TY` 5 and 6, `BE` 7 and 8. `className` is built by the server: `"TY E&CE"`, which needs a short name on the department **[O-29]**. Divisions aren't part of a class yet **[O-30]**.
+
+**Data flow.** Student data has one owner. Faculty never hold a copy.
+
+```
+Class list:    Student database → Finalize (revision n) → Notify faculty → Faculty accepts revision n → Workbook/marksheet roster
+Elective list: Official students → Elective allocation → Finalize (revision m) → Notify elective's faculty → Accepts m → That course's roster only
+```
+
+**Who gets which list.** A teacher of a **non-elective** subject gets one `CLASS` review for the class, however many subjects they teach in it. A teacher of an **elective option** (an allocation whose `subjectKey` has an `optionId`) gets one `ELECTIVE` review per option, holding **only that option's students**. Someone teaching both gets both.
+
+**Rules that hold everywhere**
+
+- Every revision is an immutable snapshot. Nothing is overwritten, and no endpoint deletes an assignment, a revision or an acceptance.
+- A workbook stays on the revision its faculty member accepted until they accept a newer one. A new revision never changes a workbook by itself.
+- Errors use the envelope in §2.2. Every endpoint can also return **401 `UNAUTHENTICATED`**. All endpoints need `Authorization: Bearer <accessToken>` (§2.8).
+- Uploads and generated files follow §2.6.
+
+**New and changed endpoints at a glance**
+
+| Status | Endpoints |
+| --- | --- |
+| **New** | CLS-1 to CLS-6, STU-1 to STU-15, ELE-1 to ELE-10, SRF-1 to SRF-5, WB-3 |
+| **Changed** | CRD-1 (new field `classCoordinator`), CRD-35 (5 new columns), WB-1, WB-2 and the marks entry roster (now from the accepted revision), CRD-31 (see §21.5) |
+| **Reused unchanged** | ACAD-1 (academic years), CRD-30 (faculty load), the email queue behind CRD-31 |
+
+### 21.1 Class Co-ordinator assignment
+
+**Role: `COORDINATOR`, own department only.** The department always comes from the token, never a parameter. Any other caller gets **403 `FORBIDDEN`**.
+
+| # | Method | Path | Query or body | Success |
+| --- | --- | --- | --- | --- |
+| CLS-1 | GET | `/coordination/class-coordinators` | query `academicYearId?` (current when absent) | 200 `ClassCoordinatorBoard` |
+| CLS-2 | GET | `/coordination/class-coordinators/eligible-faculty` | query `academicYearId?` | 200 `EligibleFaculty[]` |
+| CLS-3 | POST | `/coordination/class-coordinators` | `ClassAssignmentCreate` | 201 `ClassAssignment` |
+| CLS-4 | GET | `/coordination/class-coordinators/history` | query `academicYearId?`, `classCode?` | 200 `ClassAssignment[]`, newest first |
+| CLS-5 | POST | `/coordination/class-coordinators/{assignmentId}/resend-email` | none | 200 `ClassAssignment` |
+
+**CLS-6 `GET /me/class-coordination`.** Role: `FACULTY`. Returns 200 `MyClass[]`: the caller's `ACTIVE` assignments, or an empty array. The sidebar shows "Class management" only when it isn't empty, and the page uses it to pick the class.
+
+```ts
+type ClassCode = 'SY' | 'TY' | 'BE';
+
+interface ClassAssignmentCreate {
+  academicYearId: ID;
+  classCode: ClassCode;
+  facultyUserId: ID;
+}
+
+interface ClassEmail {
+  subjectLine: string;
+  body: string;                         // as sent; links shown as placeholders, never a token
+  status: 'QUEUED' | 'SENT' | 'FAILED';
+  sentAt: IsoDateTime;
+}
+
+interface ClassAssignment {
+  assignmentId: ID;
+  classCode: ClassCode;
+  className: string;                    // "TY E&CE"
+  academicYear: { academicYearId: ID; name: string };
+  semesterNumbers: number[];            // [5, 6]
+  faculty: { userId: ID; fullName: string; email: string };
+  status: 'ACTIVE' | 'REPLACED';
+  isCurrentYear: boolean;
+  assignedBy: string;
+  assignedAt: IsoDateTime;
+  replacedAt?: IsoDateTime;
+  email: ClassEmail;
+}
+
+interface ClassCoordinatorBoard {
+  department: { departmentId: ID; departmentName: string };
+  academicYear: { academicYearId: ID; name: string };
+  classes: {                            // always SY, TY, BE, in that order
+    classCode: ClassCode;
+    className: string;
+    semesterNumbers: number[];
+    current?: ClassAssignment;          // absent when nobody is assigned
+  }[];
+}
+
+interface EligibleFaculty {
+  userId: ID;
+  fullName: string;
+  email: string;
+  coordinatedClasses: string[];         // classes they already co-ordinate this year; informational
+}
+
+interface MyClass {
+  classRecordId: ID;
+  classCode: ClassCode;
+  className: string;
+  academicYear: { academicYearId: ID; name: string };
+  semesterNumbers: number[];
+  isCurrentYear: boolean;
+}
+```
+
+**CLS-3 behaviour.** In one transaction: mark the class's `ACTIVE` assignment for that year `REPLACED` with `replacedAt`, insert the new one, create the class record if this is its first assignment, and queue the emails.
+
+| Status | `errorCode` | When |
+| --- | --- | --- |
+| 400 | `VALIDATION_FAILED` | `classCode` isn't SY, TY or BE; a field is missing |
+| 404 | `NOT_FOUND` | Unknown academic year, or the faculty member isn't in the department |
+| 409 | `ALREADY_ASSIGNED` | That person is already the active one. **No email is sent**, which is how repeats are avoided |
+| 422 | `PRECONDITION_FAILED` | The faculty member is `INACTIVE` |
+| 422 | `SELF_ASSIGNMENT` | The caller assigned themselves **[O-31]** |
+
+CLS-2 applies the same rules: active faculty of the department, without the caller. A faculty member may co-ordinate more than one class. CLS-5 returns **404 `NOT_FOUND`**, or **409 `INVALID_STATE`** when the assignment is `REPLACED`.
+
+Changing the Class Co-ordinator doesn't change the class's data: the records stay with the class and the new person takes over. The previous one loses access immediately.
+
+```http
+POST /api/v1/coordination/class-coordinators
+{ "academicYearId": "ay-2027-28", "classCode": "TY", "facultyUserId": "fac-002" }
+```
+```json
+{
+  "success": true,
+  "data": {
+    "assignmentId": "cc-14", "classCode": "TY", "className": "TY E&CE",
+    "academicYear": { "academicYearId": "ay-2027-28", "name": "2027-28" }, "semesterNumbers": [5, 6],
+    "faculty": { "userId": "fac-002", "fullName": "Rohan Belsare", "email": "faculty@wit.edu" },
+    "status": "ACTIVE", "isCurrentYear": false, "assignedBy": "Sneha Kulkarni", "assignedAt": "2027-06-15T09:00:00Z",
+    "email": { "subjectLine": "Class Co-ordinator Assignment – TY E&CE – Academic Year 2027-28", "body": "Dear Rohan Belsare, …", "status": "QUEUED", "sentAt": "2027-06-15T09:00:00Z" }
+  },
+  "timestamp": "2027-06-15T09:00:00Z"
+}
+```
+
+**Emails.** Use the same queue as §15.7; delivery failures are retried and logged, and never undo the assignment.
+
+| Trigger | To | Subject | Body must contain |
+| --- | --- | --- | --- |
+| CLS-3, CLS-5 | The assigned faculty member | `Class Co-ordinator Assignment – {className} – Academic Year {year}` | Name, class, year, semester numbers, the four responsibilities (maintain student records; finalize the class database; manage Open Elective allocations; co-ordinate distribution to faculty), a Faculty Dashboard link, signed "Departmental Co-ordinator" |
+| CLS-3, on a change | The previous faculty member | `Class Co-ordinator change – {className} – Academic Year {year}` | Who takes over; the records stay with the class |
+| STU-11 | Each faculty member with a `CLASS` review | `Student records finalized – {className} – Academic Year {year}` | Class, year, revision, strength, finalization date, review link |
+| ELE-9 | Each faculty member of an elective option | `Elective student list – {courseName} – {className}` | Subject, class, year, student count, review link |
+
+### 21.2 Student records
+
+**Role: the class's current Class Co-ordinator** (an `ACTIVE` assignment on `classRecordId`). Anyone else gets **403 `FORBIDDEN`**, including an earlier Class Co-ordinator and the departmental Co-ordinator. Check this on **every** call. All paths start `/class-coordination/classes/{classRecordId}`.
+
+| # | Method | Path | Query or body | Success |
+| --- | --- | --- | --- | --- |
+| STU-1 | GET | `/student-database` | none | 200 `StudentDatabase` |
+| STU-2 | GET | `/students` | query `search?`, `filter?` (`ALL`, `NEEDS_CORRECTION`), `page`, `size` (default 25, §2.4) | 200 `Page<StudentRecord>`, by roll number |
+| STU-3 | POST | `/students` | `StudentInput` | 201 `StudentRecord` |
+| STU-4 | PATCH | `/students/{studentId}` | `Partial<StudentInput>` | 200 `StudentRecord` |
+| STU-5 | DELETE | `/students/{studentId}` | none | 204 |
+| STU-6 | GET | `/students/import-template` | none | 200 `.xlsx` (§2.6) |
+| STU-7 | POST | `/students/import` | multipart `file` (`.xlsx`) | 200 `SheetImportPreview` |
+| STU-8 | POST | `/students/import/{importId}/commit` | none | 200 `SheetImportResult` |
+| STU-9 | GET | `/students/export` | none | 200 `.xlsx` (§2.6) |
+| STU-10 | GET | `/student-database/validation` | none | 200 `StudentValidationReport` |
+| STU-11 | POST | `/student-database/finalize` | `{ version }` | 200 `StudentDatabase` |
+| STU-12 | POST | `/student-database/revisions` | `{ version, reason }` | 200 `StudentDatabase` |
+| STU-13 | GET | `/student-database/revisions` | none | 200 `StudentRevision[]`, newest first |
+| STU-14 | GET | `/acceptance` | none | 200 `ClassAcceptance` |
+| STU-15 | POST | `/corrections/{correctionId}/resolve` | `{ note }` | 200 `CorrectionRequest` |
+
+STU-2's `search` matches name, roll number or PRN, ignoring case.
+
+```ts
+interface StudentInput {
+  firstName: string;
+  lastName: string;
+  rollNumber: string;
+  email: string;
+  phone: string;                        // "Contact Number"
+  motherName: string;
+  fatherName: string;
+  motherPhone: string;
+  fatherPhone: string;
+  prn: string;                          // "PRN Number"
+  permanentAddress: string;
+  homeTown: string;
+}
+
+type StudentIssueCode =
+  | 'MISSING_REQUIRED' | 'DUPLICATE_ROLL_NUMBER' | 'DUPLICATE_PRN'
+  | 'INVALID_EMAIL' | 'INVALID_PHONE' | 'MISSING_INFORMATION';
+
+interface StudentIssue {
+  field: keyof StudentInput;
+  code: StudentIssueCode;
+  severity: 'ERROR' | 'WARNING';
+  message: string;                      // safe to show
+}
+
+interface StudentRecord extends StudentInput {
+  studentId: ID;
+  fullName: string;
+  issues: StudentIssue[];               // computed by the server on every read
+}
+
+interface StudentDatabase {
+  classRecordId: ID;
+  className: string;
+  academicYear: { academicYearId: ID; name: string };
+  semesterNumbers: number[];
+  status: 'DRAFT' | 'FINALIZED';
+  revision: number;                     // the revision being edited or last finalized
+  version: number;                      // §2.5, bumped by every change
+  officialRevision?: number;            // absent until first finalized; unchanged during a revision draft
+  strength: number;
+  finalizedAt?: IsoDateTime;            // of officialRevision
+  finalizedBy?: string;
+  summary: { errors: number; warnings: number; studentsNeedingCorrection: number; canFinalize: boolean };
+  openCorrections: number;
+  acceptance: { total: number; accepted: number; pending: number };   // CLASS reviews of officialRevision
+}
+
+interface StudentValidationReport {
+  canFinalize: boolean;
+  strength: number;
+  blockers: string[];                   // about the list as a whole, e.g. it's empty
+  counts: Record<StudentIssueCode, number>;
+  issues: (StudentIssue & { studentId: ID; rollNumber: string; fullName: string })[];
+}
+
+interface StudentRevision {
+  revision: number;
+  reason?: string;                      // absent on the first
+  strength: number;
+  finalizedAt: IsoDateTime;
+  finalizedBy: string;
+  changes: { added: number; removed: number; edited: number };   // against the previous revision
+}
+
+/** Shared by the student and elective imports. */
+interface SheetImportPreview {
+  importId: ID;                         // valid for 30 minutes
+  fileName: string;
+  columns: string[];                    // the order of rows[].cells
+  fileErrors: string[];                 // blocks the whole file
+  rows: {
+    rowNumber: number;                  // the Excel row
+    cells: string[];
+    status: 'VALID' | 'INVALID' | 'DUPLICATE_IN_FILE' | 'ALREADY_EXISTS';
+    errors: string[];
+    warnings: string[];
+  }[];
+  counts: { valid: number; invalid: number; duplicateInFile: number; alreadyExists: number };
+}
+
+interface SheetImportResult { imported: number; skipped: number; }
+
+interface ClassAcceptance {
+  rows: {
+    kind: 'CLASS' | 'ELECTIVE';
+    subjects: { courseCode: string; courseName: string }[];
+    faculty: { fullName: string; email: string };
+    revision: number;                   // latest finalized revision of this list
+    status: 'PENDING' | 'ACCEPTED' | 'CORRECTION_REQUESTED';
+    acceptedRevision?: number;
+    acceptedAt?: IsoDateTime;
+    emailStatus: 'QUEUED' | 'SENT' | 'FAILED';
+  }[];
+  corrections: CorrectionRequest[];     // newest first
+}
+```
+
+**Validation** (identical in STU-2, STU-3, STU-4, STU-7, STU-10 and STU-11)
+
+| Check | Code | Severity |
+| --- | --- | --- |
+| First name, last name, roll number, PRN, email or contact number is blank | `MISSING_REQUIRED` | ERROR |
+| Mother's or father's name or phone, permanent address or home town is blank | `MISSING_INFORMATION` | WARNING |
+| Email isn't a valid address (any domain: students may use a personal one) | `INVALID_EMAIL` | ERROR |
+| Contact, mother's or father's phone, when present, isn't a 10-digit Indian mobile after normalizing (CRD-2's rule) | `INVALID_PHONE` | ERROR |
+| Same roll number as another student in the class, ignoring case and spaces at the ends | `DUPLICATE_ROLL_NUMBER` | ERROR |
+| Same PRN as another student in the class, same comparison | `DUPLICATE_PRN` | ERROR |
+
+**A draft may be incomplete**, so STU-3 and STU-4 save invalid values and report them in `issues`. They refuse only a record with no first name, roll number and PRN at all (**400 `VALIDATION_FAILED`**). ERROR issues block STU-11. WARNING issues don't, because some students have no second parent's number. Phone numbers are stored normalized, as in §15.3.
+
+**Errors**
+
+| Endpoint | Status and `errorCode` | When |
+| --- | --- | --- |
+| STU-3, 4, 5, 7, 8 | 409 `STUDENTS_LOCKED` | The database is `FINALIZED`; start a revision |
+| STU-4, 5 | 404 `NOT_FOUND` | Unknown `studentId` |
+| STU-7 | 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`, 422 `BAD_TEMPLATE` | Over 2 MB, not `.xlsx`, unreadable |
+| STU-8 | 404 `NOT_FOUND`, 409 `IMPORT_EXPIRED`, 422 `PRECONDITION_FAILED` | Unknown import, older than 30 minutes, or nothing valid in it |
+| STU-11 | 409 `ALREADY_FINALIZED`, 409 `VERSION_CONFLICT`, 409 `STUDENT_RECORDS_INVALID` | Not a draft; stale `version`; any ERROR issue or an empty list |
+| STU-12 | 400 `VALIDATION_FAILED`, 409 `INVALID_STATE`, 409 `VERSION_CONFLICT` | Blank `reason`; already a draft; stale `version` |
+| STU-15 | 400 `VALIDATION_FAILED`, 404 `NOT_FOUND`, 409 `INVALID_STATE` | Blank `note`; unknown id; already resolved |
+
+**Excel (STU-6 to STU-9).** Reuse the faculty import (CRD-16 to CRD-18). The columns, in template order: First Name, Last Name, Roll Number, Email, Contact Number, Mother's Name, Father's Name, Mother's Phone Number, Father's Phone Number, PRN Number, Permanent Address, Home Town.
+
+- Map columns **by name in any order**, ignoring case and extra spaces. Accept the common variants: `Roll No`, `Phone Number`/`Mobile`, `Email ID`, `PRN`, `Mother Name`, `Father Name`, `Address`, `Hometown`. Ignore unknown columns. A missing column goes in `fileErrors`.
+- At most 1000 rows. Skip fully blank rows. `rowNumber` is the row in the file.
+- Row status, in this order: any ERROR from the single-row checks gives `INVALID`; a roll number or PRN already in the class gives `ALREADY_EXISTS`; one seen earlier in the file gives `DUPLICATE_IN_FILE`; otherwise `VALID`. WARNING messages go in `warnings` and don't stop a row.
+- **Nothing is saved until STU-8.** It saves only `VALID` rows and never overwrites an existing student.
+- STU-9 exports the same columns, one row per student in the current draft or finalized list, by roll number.
+
+**Finalize (STU-11)**, in one transaction: copy the students into an immutable revision with the actor, time and `changes`; set `FINALIZED`; bump `version`; create a `PENDING` review for every faculty member teaching the class; queue their emails.
+
+**Revise (STU-12):** set `DRAFT`, `revision + 1`, keep `reason`. Reviews, workbooks and electives stay on `officialRevision`. Students keep their `studentId` across revisions, which is what `changes` and the elective allocations rely on.
+
+```http
+POST /api/v1/class-coordination/classes/class-TY-ay-2026-27/student-database/finalize
+{ "version": 12 }
+```
+```json
+{ "success": false, "errorCode": "STUDENT_RECORDS_INVALID", "message": "4 problems must be corrected before finalizing.", "timestamp": "2026-07-02T10:30:00Z" }
+```
+
+### 21.3 Open Electives
+
+**Role: as §21.2.** All paths start `/class-coordination/classes/{classRecordId}`.
+
+**Where electives come from.** A slot is a load distribution row with offered `options` (§15.4), in either of the class's semesters that has a setup. An option's `subjectKey` is the one allocation uses (§15.6: `rowId:optionId`). Class Co-ordinators **can't create subjects**: the load distribution stays the one source of truth. They set each slot's rule and the students' choices. See **[O-33]** for whether all elective slots count as "open".
+
+Until the official student list exists, every call here returns **409 `STAGE_LOCKED`**. A slot can be allocated while its semester's syllabus is undeclared, with a warning.
+
+| # | Method | Path | Query or body | Success |
+| --- | --- | --- | --- | --- |
+| ELE-1 | GET | `/electives` | none | 200 `ElectiveBoard` |
+| ELE-2 | GET | `/electives/slots/{slotKey}/students` | none | 200 `ElectiveStudentRow[]`, every student on the official list, by roll number. Not paged |
+| ELE-3 | PUT | `/electives/slots/{slotKey}/students/{studentId}` | `{ subjectKeys: ID[] }` | 200 `ElectiveStudentRow` |
+| ELE-4 | PUT | `/electives/slots/{slotKey}/rule` | `{ minChoices, maxChoices }` | 200 `ElectiveBoard` |
+| ELE-5 | GET | `/electives/import-template` | none | 200 `.xlsx` (§2.6) |
+| ELE-6 | POST | `/electives/import` | multipart `file` (`.xlsx`) | 200 `SheetImportPreview` |
+| ELE-7 | GET | `/electives/export` | query `subjectKey?` | 200 `.xlsx` (§2.6) |
+| ELE-8 | POST | `/electives/import/{importId}/commit` | none | 200 `SheetImportResult` |
+| ELE-9 | POST | `/electives/finalize` | `{ version }` | 200 `ElectiveBoard` |
+| ELE-10 | POST | `/electives/revisions` | `{ version }` | 200 `ElectiveBoard` |
+
+```ts
+interface ElectiveOption {
+  subjectKey: ID;
+  course: { courseCode: string; courseName: string };
+  faculty: { fullName: string; email: string }[];   // from allocations; empty until allocated
+  strength: number;                     // students choosing it
+}
+
+interface ElectiveSlot {
+  slotKey: ID;                          // the load row's rowId
+  slotName: string;
+  semesterNumber: number;
+  groupCode: string;
+  syllabusDeclared: boolean;
+  rule: { minChoices: number; maxChoices: number };   // default 1 and 1
+  options: ElectiveOption[];
+  allocatedStudents: number;            // with at least one choice
+  unallocatedStudents: number;          // with fewer than minChoices
+  overAllocatedStudents: number;        // with more than maxChoices
+}
+
+interface ElectiveIssue {
+  code: 'UNALLOCATED' | 'TOO_MANY_CHOICES' | 'NO_FACULTY' | 'SYLLABUS_NOT_DECLARED' | 'STUDENTS_REVISED' | 'NO_ELECTIVES';
+  severity: 'ERROR' | 'WARNING';
+  message: string;
+  slotKey?: ID;
+}
+
+interface ElectiveBoard {
+  classRecordId: ID;
+  className: string;
+  academicYear: { academicYearId: ID; name: string };
+  status: 'DRAFT' | 'FINALIZED';
+  revision: number;
+  version: number;
+  officialRevision?: number;
+  finalizedAt?: IsoDateTime;
+  finalizedBy?: string;
+  studentRevision: number;              // the official student revision these counts use
+  strength: number;                     // students on that revision
+  stale: boolean;                       // the students were revised after the last finalized list
+  slots: ElectiveSlot[];
+  issues: ElectiveIssue[];
+  canFinalize: boolean;
+}
+
+interface ElectiveStudentRow {
+  studentId: ID;
+  rollNumber: string;
+  prn: string;
+  fullName: string;
+  subjectKeys: ID[];
+}
+```
+
+**Checks**
+
+| Code | Severity | When |
+| --- | --- | --- |
+| `UNALLOCATED` | ERROR | A student has fewer choices than `minChoices`. Set it to 0 for an optional elective |
+| `TOO_MANY_CHOICES` | ERROR | A student has more than `maxChoices` |
+| `NO_ELECTIVES` | ERROR | The class has no elective slots |
+| `STUDENTS_REVISED` | ERROR while `FINALIZED`, otherwise WARNING | `stale` is true. Doesn't itself block ELE-9 |
+| `NO_FACULTY` | WARNING | An option with students has no allocation; they get the list once allocated |
+| `SYLLABUS_NOT_DECLARED` | WARNING | The semester's syllabus isn't declared, so options may change |
+
+**Counts must reconcile.** For every slot, `allocatedStudents` plus the students with no choice equals `strength`, and each `strength` counts only students on `studentRevision`. A student removed by a revision drops out of every count.
+
+**ELE-3** replaces that student's choices in that slot. It deliberately accepts more than `maxChoices`, because a rule can change and imports exist, and reports it as `TOO_MANY_CHOICES`. The frontend swaps rather than adds when `maxChoices` is 1. **ELE-4** needs `0 ≤ minChoices ≤ maxChoices`, `maxChoices ≥ 1` and `maxChoices ≤` the options offered.
+
+**Import (ELE-5, ELE-6, ELE-8)** has the columns `Roll Number`, `PRN Number`, `Course Code`, one row per choice, mapped by name as in §21.2. The course code decides the slot.
+
+- `INVALID`: the roll number isn't on the official list, the PRN doesn't match that roll number, or the course isn't an option of this class.
+- `DUPLICATE_IN_FILE`: the same student and course appeared earlier.
+- On commit, a student in the file gets **exactly** the choices it lists for each slot it mentions. Other slots and other students don't change.
+
+**Export (ELE-7).** One row per student per choice, elective by elective: Elective, Course Code, Course Name, Roll Number, PRN Number, Student Name, Email, Semester. `subjectKey` limits it to one list.
+
+**Finalize (ELE-9)**, in one transaction: snapshot the allocations with `studentRevision`, set `FINALIZED`, create a `PENDING` review per option per faculty member, queue the emails. **Revise (ELE-10)**: `DRAFT`, `revision + 1`; faculty stay on the last finalized list. Each student revision needs a new elective revision to reach elective faculty.
+
+| Endpoint | Status and `errorCode` | When |
+| --- | --- | --- |
+| All | 409 `STAGE_LOCKED` | No official student list yet |
+| ELE-2, 3, 4 | 404 `NOT_FOUND` | Unknown slot or student |
+| ELE-3, 4 | 400 `VALIDATION_FAILED` | A `subjectKey` isn't in the slot; the rule's bounds |
+| ELE-3, 4, 6, 8 | 409 `ELECTIVES_LOCKED` | Finalized; start a revision |
+| ELE-6, 8 | As STU-7 and STU-8 | |
+| ELE-9 | 409 `ALREADY_FINALIZED`, 409 `VERSION_CONFLICT`, 409 `ELECTIVES_INVALID` | Not a draft; stale `version`; any other ERROR issue |
+| ELE-10 | 409 `INVALID_STATE`, 409 `VERSION_CONFLICT` | Already a draft; stale `version` |
+
+### 21.4 Faculty review
+
+**Role: `FACULTY`, and only reviews for what the caller teaches.** A `reviewId` belonging to someone else returns **403 `FORBIDDEN`**.
+
+SRF-1 is the **in-app notification**. The app has no general notification centre: the dashboard shows a banner for each `PENDING` review, and the "Student records" page lists them all.
+
+| # | Method | Path | Query or body | Success |
+| --- | --- | --- | --- | --- |
+| SRF-1 | GET | `/me/student-records` | none | 200 `StudentRecordReview[]`, newest finalized first |
+| SRF-2 | GET | `/me/student-records/{reviewId}` | none | 200 `StudentRecordReview` |
+| SRF-3 | GET | `/me/student-records/{reviewId}/students` | query `search?`, `page`, `size` | 200 `Page<RosterStudent>`: latest finalized revision, by roll number |
+| SRF-4 | POST | `/me/student-records/{reviewId}/accept` | `{ revision }` | 200 `StudentRecordReview` |
+| SRF-5 | POST | `/me/student-records/{reviewId}/corrections` | `{ revision, message }` | 200 `StudentRecordReview` |
+
+**WB-3 `GET /offerings/{offeringId}/student-data`.** Role: as WB-1. Returns 200 `StudentDataStatus`, or `null` data when the course isn't linked to a class yet. The workbook screen shows it as a banner, which is how faculty know whether they're on the latest approved list.
+
+```ts
+interface StudentRecordReview {
+  reviewId: ID;
+  kind: 'CLASS' | 'ELECTIVE';
+  className: string;
+  academicYear: { academicYearId: ID; name: string };
+  subjects: { courseCode: string; courseName: string }[];   // ELECTIVE: exactly one
+  revision: number;                     // latest finalized revision of this list
+  strength: number;                     // students on it, for this faculty member
+  finalizedAt: IsoDateTime;
+  finalizedBy: string;
+  status: 'PENDING' | 'ACCEPTED' | 'CORRECTION_REQUESTED';
+  acceptedRevision?: number;            // what their workbook uses; can be older than `revision`
+  acceptedAt?: IsoDateTime;
+  myCorrections: CorrectionRequest[];
+}
+
+/** Everything teaching faculty see of a student. */
+interface RosterStudent {
+  studentId: ID;
+  rollNumber: string;
+  prn: string;
+  fullName: string;
+  email: string;
+}
+
+interface CorrectionRequest {
+  correctionId: ID;
+  kind: 'CLASS' | 'ELECTIVE';
+  subject?: { courseCode: string; courseName: string };
+  from: { fullName: string; email: string };
+  revision: number;
+  message: string;                      // 1 to 1000 characters
+  status: 'OPEN' | 'RESOLVED';
+  createdAt: IsoDateTime;
+  resolvedAt?: IsoDateTime;
+  resolutionNote?: string;
+}
+
+interface StudentDataStatus {
+  source: 'CLASS' | 'ELECTIVE';
+  className: string;
+  state: 'NOT_FINALIZED' | 'NOT_ACCEPTED' | 'CURRENT' | 'OUTDATED';
+  revisionInUse?: number;
+  latestRevision?: number;
+  strength?: number;                    // students in revisionInUse
+  reviewId?: ID;
+}
+```
+
+**Privacy: never return parents' details, phone numbers or addresses from SRF or WB endpoints** **[O-32]**. Only the class's Class Co-ordinator reads them (§21.2).
+
+- `status` is `ACCEPTED` when `acceptedRevision` equals `revision`. `CORRECTION_REQUESTED` when not accepted and this faculty member has an `OPEN` request on `revision`. Otherwise `PENDING`.
+- A new revision puts the review back to `PENDING`, and `acceptedRevision` keeps the older value.
+- A faculty member allocated **after** a list was finalized gets a `PENDING` review and the email when their allocation completes (CRD-31 or CRD-7). A reassigned one loses the review.
+- A correction request doesn't stop anyone accepting. It's resolved by STU-15, with or without a new revision. The server doesn't resolve it automatically.
+
+| Endpoint | Status and `errorCode` | When |
+| --- | --- | --- |
+| SRF-4 | 409 `STALE_REVISION` | `revision` isn't the latest. The frontend reloads and shows the new list |
+| SRF-4 | 409 `ALREADY_FINALIZED` | This revision is already accepted |
+| SRF-5 | 400 `VALIDATION_FAILED` | Blank message, or over 1000 characters |
+
+```http
+POST /api/v1/me/student-records/rev-7/accept
+{ "revision": 2 }
+```
+```json
+{ "success": false, "errorCode": "STALE_REVISION", "message": "Revision 3 has replaced the one you were looking at. Review the latest list.", "timestamp": "2026-08-01T10:30:00Z" }
+```
+
+### 21.5 Workbook and marks integration (changes to §13 and §14)
+
+The workbook is still backend-only (§14.4). What changes is where its students come from.
+
+| Existing behaviour | New requirement |
+| --- | --- |
+| WB-2 and the marks roster use a backend-held list | Both use the **revision this faculty member accepted**: the whole class for `CLASS`, the option's students for `ELECTIVE`. There must be no per-faculty student table |
+| WB-1 `studentCount`, `classStrength` (§7.3), `N` in §14.1 | Use the same list, so `N` is that revision's strength. For an elective course that's the option's strength, not the class's |
+| Workbook export | Record the revision used, so a downloaded file can be traced to it |
+
+On acceptance (SRF-4), in one transaction: store the acceptance and refresh that offering's roster. Keep marks already entered for students still on the list, matched by `studentId`. See **[O-34]** for students who leave. **Marks entry before any acceptance:** **[O-35]**.
+
+**Why `offeringId` matters:** the review has no direct link to one course, because a `CLASS` review can cover several. Join on the allocations of the faculty member in the class's semesters.
+
+### 21.6 Faculty sheet (changes to §15.3)
+
+**CRD-1 `FacultyMember`** gets one optional field, shown as a chip on the list:
+
+```ts
+classCoordinator?: { className: string; academicYearName: string; semesterNumbers: number[] }[];   // ACTIVE, current year
+```
+
+**CRD-35** keeps all its columns and adds five after Weekly Hours:
+
+| Column | Value |
+| --- | --- |
+| Class Co-ordinator | `Yes` or `No` for the sheet's academic year |
+| Class | `TY E&CE`; several separated by `; ` |
+| Academic Year | `2026-27`; empty for `No` |
+| Semesters | `V, VI`; several separated by `; ` |
+| Earlier Class Co-ordinator Assignments | Every other assignment of theirs: `TY E&CE 2025-26 (Semesters V, VI), until 2026-06-22` separated by `; `. Keeps history in the same file |
+
+### 21.7 Data model (suggested)
+
+Add a **unique partial index** so the "one active" rule survives races; a check before the insert isn't enough.
+
+| Collection | Key fields | Indexes |
+| --- | --- | --- |
+| `class_coordinator_assignments` | departmentId, academicYearId, classCode, facultyUserId, status, assignedBy/At, replacedAt, email | **Unique** on `{ departmentId, academicYearId, classCode }` where `status = ACTIVE`; `{ facultyUserId, status }` |
+| `class_records` | departmentId, academicYearId, classCode, status, revision, version, students[] (draft), electives draft | **Unique** on `{ departmentId, academicYearId, classCode }` |
+| `student_revisions` | classRecordId, revision, students[], reason, changes, finalizedAt/By | **Unique** on `{ classRecordId, revision }`. Never updated |
+| `elective_revisions` | classRecordId, revision, studentRevision, picks, finalizedAt/By | **Unique** on `{ classRecordId, revision }`. Never updated |
+| `student_list_acceptances` | classRecordId, kind, subjectKey?, facultyUserId, revision, acceptedAt | `{ classRecordId, kind, subjectKey, facultyUserId, revision }` |
+| `student_list_corrections` | classRecordId, kind, subjectKey?, from, revision, message, status, resolution | `{ classRecordId, status }` |
+
+Student data is personal data, including parents' contacts. Don't log request or response bodies on §21.2 paths, and keep it out of error messages and exported server logs.
+
+### 21.8 Backend checklist for Abhijeet
+
+**Assignment**
+- [ ] Short name on departments (ADM-3) for `className` **[O-29]**
+- [ ] CLS-1 to CLS-6, with the unique active index and the single transaction in CLS-3
+- [ ] Emails through the §15.7 queue; no email on `ALREADY_ASSIGNED`
+- [ ] CRD-1 `classCoordinator` and the five CRD-35 columns
+
+**Students**
+- [ ] A shared validator used by STU-2, 3, 4, 7, 10 and 11, with exactly the §21.2 table
+- [ ] STU-1 to STU-5, STU-9, STU-13, with the per-call Class Co-ordinator check
+- [ ] STU-6 to STU-8 by reusing the faculty import: header aliases, 30-minute previews, valid rows only
+- [ ] STU-11 and STU-12 as immutable snapshots, keeping `studentId` across revisions
+- [ ] STU-14, STU-15
+
+**Electives**
+- [ ] ELE-1 slots from load rows with offered options; rules stored per slot
+- [ ] ELE-2 to ELE-10, including the `stale` flag and reconciled counts
+
+**Faculty**
+- [ ] Review recipients derived from allocations, split `CLASS` and `ELECTIVE` as in §21.0
+- [ ] A new allocation or reassignment after finalizing updates reviews and emails (CRD-31, CRD-7)
+- [ ] SRF-1 to SRF-5, with per-review ownership and `STALE_REVISION`
+- [ ] **No parents' details or addresses** in any SRF or WB response
+
+**Workbook**
+- [ ] WB-3
+- [ ] WB-1, WB-2, the marks roster and `N` from the accepted revision; the elective's own students for elective courses
+- [ ] Refresh on SRF-4, keeping existing marks by `studentId`
+- [ ] Remove any list of students held per offering, once existing courses are migrated
+
+**Tests worth having**
+- [ ] Two concurrent CLS-3 calls leave one `ACTIVE` assignment
+- [ ] A replaced Class Co-ordinator gets 403
+- [ ] An elective's faculty never receive another option's students
+- [ ] A new revision doesn't change a workbook until it's accepted

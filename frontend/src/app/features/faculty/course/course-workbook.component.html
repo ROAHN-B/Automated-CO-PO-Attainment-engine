@@ -18,11 +18,28 @@
     </div>
   </div>
 
+  @if (studentData(); as sd) {
+    <div class="alert" [ngClass]="sd.state === 'CURRENT' ? 'alert-info' : 'border-brand-200 bg-brand-50 text-ink'" role="status">
+      <app-icon [name]="sd.state === 'CURRENT' ? 'check' : 'alert'" class="mt-0.5 h-4 w-4" />
+      <p class="flex-1">
+        @switch (sd.state) {
+          @case ('CURRENT') { Using the latest student records of {{ sd.className }}: revision {{ sd.revisionInUse }}, {{ sd.strength }} students. }
+          @case ('OUTDATED') { Using revision {{ sd.revisionInUse }} of {{ sd.className }}’s student records. Revision {{ sd.latestRevision }} is waiting for you to accept it. }
+          @case ('NOT_ACCEPTED') { {{ sd.className }}’s student records are finalized. Accept revision {{ sd.latestRevision }} to use them in this workbook. }
+          @case ('NOT_FINALIZED') { {{ sd.className }}’s student records aren’t finalized yet. They reach this workbook once their Class Co-ordinator finalizes them and you accept. }
+        }
+      </p>
+      @if (sd.reviewId && sd.state !== 'CURRENT') {
+        <a class="btn btn-outline btn-sm" [routerLink]="['/faculty/student-records', sd.reviewId]">Review</a>
+      }
+    </div>
+  }
+
   @if (notice()) {
     <div class="alert alert-info animate-fade-in" role="status">
       <app-icon name="alert" class="mt-0.5 h-4 w-4" />
       <span class="flex-1">{{ notice() }}</span>
-      <button type="button" class="text-[13px] font-medium text-ink-soft hover:text-ink" (click)="notice.set('')">Dismiss</button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="notice.set('')">Dismiss</button>
     </div>
   }
 
@@ -356,7 +373,7 @@
               {{ page() * pageSize + 1 }}–{{ page() * pageSize + (students()?.content?.length ?? 0) }} of {{ students()?.totalElements }}
             </span>
             <div class="flex items-center gap-1">
-              <button type="button" class="btn btn-ghost btn-icon h-8 w-8" [disabled]="page() === 0" (click)="goToPage(page() - 1)" aria-label="Previous page">
+              <button type="button" class="btn btn-ghost btn-icon h-8 w-8" [disabled]="page() === 0" (click)="goToPage(page() - 1)" aria-label="Previous page" title="Previous page">
                 <app-icon name="chevronLeft" class="h-4 w-4" />
               </button>
               @for (p of pages(); track p) {
@@ -364,7 +381,7 @@
                         [ngClass]="p === page() ? 'bg-ink text-white' : 'hover:bg-paper-deep'"
                         [attr.aria-current]="p === page() ? 'page' : null" (click)="goToPage(p)">{{ p + 1 }}</button>
               }
-              <button type="button" class="btn btn-ghost btn-icon h-8 w-8" [disabled]="page() >= (students()?.totalPages ?? 1) - 1" (click)="goToPage(page() + 1)" aria-label="Next page">
+              <button type="button" class="btn btn-ghost btn-icon h-8 w-8" [disabled]="page() >= (students()?.totalPages ?? 1) - 1" (click)="goToPage(page() + 1)" aria-label="Next page" title="Next page">
                 <app-icon name="chevronRight" class="h-4 w-4" />
               </button>
             </div>

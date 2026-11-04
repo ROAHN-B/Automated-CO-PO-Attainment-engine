@@ -15,7 +15,9 @@ import {
   SetupStepKey, SubjectAllocation, SyllabusDeclaration,
 } from '../models/coordination.model';
 import { OutcomeKind, StepState } from '../models/faculty-workspace.model';
+import { ClassCoordinationMockStore, ElectiveSlotSource, TeachingRecord } from './class-coordination.mock';
 import { ECE_PSOS, semesterFiveRows, semesterSevenRows } from './coordination.seed';
+import { WORKSPACE_FIXTURES } from './faculty-workspace.fixtures';
 import { BUILT_IN_GROUPS, deriveRow, loadIssues, loadTotals } from './load-distribution.rules';
 import { MockError } from './mock-error';
 import { writeXlsx } from './xlsx-lite';
@@ -201,6 +203,19 @@ export class CoordinationMockStore {
   /** Every set-password email, oldest first (CRD-36). Department-wide because a resend has no semester. */
   private readonly credentialMails: Omit<CredentialEmail, 'credentialStatus'>[] = [];
   private readonly imports = new Map<string, { preview: FacultyImportPreview; expiresAt: number }>();
+  /** Courses hardcoded for the POE demo, which have no allocation record behind them. */
+  private readonly demoTeaching: TeachingRecord[] = [];
+  /** §21: Class Co-ordinators, student records and Open Electives. */
+  readonly classes = new ClassCoordinationMockStore({
+    department: { ...DEPARTMENT, shortName: 'E&CE' },
+    coordinator: { fullName: MOCK_COORDINATOR.fullName, email: 'coordinator@wit.edu' },
+    faculty: () => this.faculty,
+    years: () => YEARS,
+    teaching: (yearId, semesters) => this.teachingIn(yearId, semesters),
+    electiveSlots: (yearId, semesters) => this.electiveSlotsIn(yearId, semesters),
+    checkUpload: (name, size) => this.checkUpload(name, size),
+    sheetFile,
+  });
 
   /**
    * `demoHistory` adds what the department did before the demo starts: its PSOs and
@@ -215,6 +230,45 @@ export class CoordinationMockStore {
     this.applyRows(sem7, semesterSevenRows().map(r => ({ ...r, needsFaculty: r.needsFaculty ?? true }) as LoadRow));
     sem7.load.updatedAt = '2026-06-18T12:00:00Z';
     this.setups.push(sem7);
+    if (opts.demoHistory ?? true) {
+      if (opts.poeDemo) this.seedPoeTeaching(sem7);
+      const cn = (WORKSPACE_FIXTURES as any).courses['off-cs304'].students as { rollNumber: string; studentName?: string }[];
+      this.classes.seedDemo({ rohan: 'fac-002', amit: 'fac-003', priya: 'fac-004' }, cn);
+    }
+  }
+
+  /** Rohan Belsare's two hardcoded POE courses count as teaching those classes. */
+  private seedPoeTeaching(sem7: SetupRecord): void {
+    const common = { academicYearId: 'ay-2026-27', email: 'faculty@wit.edu', fullName: 'Rohan Belsare' };
+    const ns = this.subjectsOf(sem7).find(s => s.course.courseCode === '23ECU7E23T');
+    this.demoTeaching.push(
+      { ...common, semesterNumber: 5, courseCode: 'CS304', courseName: 'Computer Networks', offeringId: 'off-cs304' },
+      { ...common, semesterNumber: 7, courseCode: '23ECU7E23T', courseName: 'Network Security', offeringId: 'off-ec7e1', subjectKey: ns?.subjectKey },
+    );
+  }
+
+  /** Who teaches a class: completed allocations, split by whether the subject is an elective option. */
+  private teachingIn(yearId: string, semesters: number[]): TeachingRecord[] {
+    const fromAllocations = this.setups
+      .filter(s => s.academicYearId === yearId && semesters.includes(s.semesterNumber) && s.completedAt)
+      .flatMap(s => s.allocations.filter(a => a.offeringId).map((a): TeachingRecord => ({
+        academicYearId: yearId, semesterNumber: s.semesterNumber, email: this.facultyRecord(a.faculty.userId).email, fullName: a.faculty.fullName,
+        courseCode: a.course.courseCode, courseName: a.course.courseName, offeringId: a.offeringId,
+        ...(a.subjectKey.includes(':') ? { subjectKey: a.subjectKey } : {}),
+      })));
+    return [...fromAllocations, ...this.demoTeaching.filter(t => t.academicYearId === yearId && semesters.includes(t.semesterNumber))];
+  }
+
+  private electiveSlotsIn(yearId: string, semesters: number[]): ElectiveSlotSource[] {
+    return this.setups
+      .filter(s => s.academicYearId === yearId && semesters.includes(s.semesterNumber))
+      .sort((a, b) => a.semesterNumber - b.semesterNumber)
+      .flatMap(s => s.load.rows.filter(r => r.options?.some(o => o.offered)).map(r => ({
+        slotKey: r.rowId!, slotName: r.courseName, semesterNumber: s.semesterNumber, groupCode: r.groupCode, syllabusDeclared: s.load.status === 'DECLARED',
+        options: r.options!.filter(o => o.offered).map(o => ({
+          subjectKey: `${r.rowId}:${o.optionId}`, course: { courseCode: o.courseCode, courseName: o.courseName },
+        })),
+      })));
   }
 
   /** Runs the real rules, so the seeded history is exactly what the screens would have produced. */
@@ -399,17 +453,26 @@ export class CoordinationMockStore {
   facultyExport(academicYearId?: string): ExportFile {
     const year = this.year(academicYearId ?? YEARS.find(y => y.isCurrent)!.academicYearId);
     const loads = new Map(this.facultyLoad(year.academicYearId).map(l => [l.faculty.userId, l]));
+    const classLine = (a: { className: string; academicYear: { name: string }; semesterNumbers: number[] }) =>
+      `${a.className} ${a.academicYear.name} (Semesters ${a.semesterNumbers.map(roman).join(', ')})`;
     const rows = this.facultyList({ size: this.faculty.length }).content.map(f => {
       const load = loads.get(f.userId);
+      const roles = this.classes.assignmentsOf(f.userId);
+      const thisYear = roles.filter(a => a.status === 'ACTIVE' && a.academicYear.academicYearId === year.academicYearId);
+      const earlier = roles.filter(a => !thisYear.includes(a));
       return [
         f.firstName, f.lastName, f.email, f.phone, f.status === 'ACTIVE' ? 'Active' : 'Inactive', CREDENTIAL_STATUS_LABEL[f.credentialStatus],
         (load?.allocations ?? []).map(a => `Semester ${roman(a.semesterNumber)}: ${subjectText(a)}`).join('; '),
         String(load?.weeklyHours ?? 0),
+        thisYear.length ? 'Yes' : 'No', thisYear.map(a => a.className).join('; '), thisYear.length ? year.name : '',
+        thisYear.map(a => a.semesterNumbers.map(roman).join(', ')).join('; '),
+        earlier.map(a => `${classLine(a)}${a.replacedAt ? `, until ${a.replacedAt.slice(0, 10)}` : ''}`).join('; '),
       ];
     });
     return sheetFile(`file-faculty-${year.academicYearId}`, `Faculty_${year.name}.xlsx`, 'Faculty',
-      [['First Name', 'Last Name', 'Email ID', 'Phone Number', 'Status', 'Sign-in', 'Subjects', 'Weekly Hours'], ...rows],
-      [16, 16, 30, 14, 10, 18, 70, 13]);
+      [['First Name', 'Last Name', 'Email ID', 'Phone Number', 'Status', 'Sign-in', 'Subjects', 'Weekly Hours',
+        'Class Co-ordinator', 'Class', 'Academic Year', 'Semesters', 'Earlier Class Co-ordinator Assignments'], ...rows],
+      [16, 16, 30, 14, 10, 18, 70, 13, 18, 14, 14, 12, 50]);
   }
 
   /** CRD-36: newest first. */
@@ -522,7 +585,10 @@ export class CoordinationMockStore {
     const allocationCount = this.setups
       .filter(s => s.academicYearId === current)
       .reduce((n, s) => n + s.allocations.filter(a => a.faculty.userId === f.userId).length, 0);
-    return { ...f, allocationCount };
+    const classCoordinator = this.classes.assignmentsOf(f.userId)
+      .filter(a => a.status === 'ACTIVE' && a.isCurrentYear)
+      .map(a => ({ className: a.className, academicYearName: a.academicYear.name, semesterNumbers: a.semesterNumbers }));
+    return { ...f, allocationCount, ...(classCoordinator.length ? { classCoordinator } : {}) };
   }
 
   private facultyRecord(userId: string): FacultyMember {

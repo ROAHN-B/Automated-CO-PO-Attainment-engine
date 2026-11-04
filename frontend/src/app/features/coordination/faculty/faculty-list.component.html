@@ -59,7 +59,7 @@
       <div class="alert alert-info" role="status">
         <app-icon name="check" class="mt-0.5 h-4 w-4" [stroke]="2" />
         <p class="flex-1">{{ notice() }}</p>
-        <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="notice.set(null)" aria-label="Dismiss">
+        <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="notice.set(null)" aria-label="Dismiss" title="Dismiss">
           <app-icon name="close" class="h-4 w-4" />
         </button>
       </div>
@@ -68,7 +68,7 @@
       <div class="alert alert-error" role="alert">
         <app-icon name="alert" class="mt-0.5 h-4 w-4" />
         <p class="flex-1">{{ actionError() }}</p>
-        <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="actionError.set(null)" aria-label="Dismiss">
+        <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="actionError.set(null)" aria-label="Dismiss" title="Dismiss">
           <app-icon name="close" class="h-4 w-4" />
         </button>
       </div>
@@ -98,31 +98,34 @@
                 <tr>
                   <th class="th">Name</th>
                   <th class="th">Sign-in</th>
-                  <th class="th">Subjects</th>
                   <th class="th whitespace-nowrap text-right">Weekly hours</th>
-                  <th class="th"><span class="sr-only">Actions</span></th>
+                  <th class="th">Subjects</th>
+                  <th class="th md:sticky md:right-0 md:border-l md:bg-paper-deep"><span class="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 @for (f of p.content; track f.userId) {
-                  <tr [class.opacity-60]="f.status === 'INACTIVE'">
-                    <td class="td">
+                  <tr>
+                    <td class="td" [class.opacity-60]="f.status === 'INACTIVE'">
                       <p class="flex items-center gap-2 font-medium text-ink">
                         {{ f.fullName }}
                         @if (f.status === 'INACTIVE') { <span class="chip chip-neutral text-ink-muted">Inactive</span> }
+                        @for (c of f.classCoordinator ?? []; track c.className) {
+                          <span class="chip chip-brand" [title]="'Class Co-ordinator, ' + c.academicYearName">Class Co-ordinator · {{ c.className }}</span>
+                        }
                       </p>
                       <p class="text-[13px] text-ink-muted">{{ f.email }} · <span class="tnum whitespace-nowrap">{{ phone(f.phone) }}</span></p>
                     </td>
-                    <td class="td whitespace-nowrap">{{ credentialLabel[f.credentialStatus] }}</td>
-                    <td class="td min-w-[240px]">
+                    <td class="td whitespace-nowrap" [class.opacity-60]="f.status === 'INACTIVE'">{{ credentialLabel[f.credentialStatus] }}</td>
+                    <td class="td tnum text-right" [class.opacity-60]="f.status === 'INACTIVE'">{{ loads().get(f.userId)?.weeklyHours ?? 0 }}</td>
+                    <td class="td min-w-[240px]" [class.opacity-60]="f.status === 'INACTIVE'">
                       @for (a of loads().get(f.userId)?.allocations ?? []; track a.allocationId) {
                         <p class="text-[13px] leading-relaxed text-ink"><span class="tnum">{{ a.courseCode }}</span> {{ a.courseName }}<span class="text-ink-muted"> · Sem {{ roman(a.semesterNumber) }}@if (a.division) { · Div {{ a.division }} }</span></p>
                       } @empty {
                         <span class="text-[13px] text-ink-muted">None allocated</span>
                       }
                     </td>
-                    <td class="td tnum text-right">{{ loads().get(f.userId)?.weeklyHours ?? 0 }}</td>
-                    <td class="td">
+                    <td class="td md:sticky md:right-0 md:border-l md:border-line-soft md:bg-surface">
                       <div class="flex justify-end gap-1 whitespace-nowrap">
                         @if (busyId() === f.userId) {
                           <span class="spinner" aria-label="Working"></span>
@@ -132,7 +135,7 @@
                             <button type="button" class="btn btn-ghost btn-sm" (click)="resend(f)" [attr.aria-label]="'Resend the invitation to ' + f.fullName">Resend invite</button>
                           }
                           @if (f.status === 'ACTIVE') {
-                            <button type="button" class="btn btn-ghost btn-sm" (click)="deactivating.set(f)" [attr.aria-label]="'Deactivate ' + f.fullName">Deactivate</button>
+                            <button type="button" class="btn btn-danger-quiet btn-sm" (click)="deactivating.set(f)" [attr.aria-label]="'Deactivate ' + f.fullName">Deactivate</button>
                           } @else {
                             <button type="button" class="btn btn-ghost btn-sm" (click)="setStatus(f, 'ACTIVE')" [attr.aria-label]="'Reactivate ' + f.fullName">Reactivate</button>
                           }

@@ -139,11 +139,11 @@ describe('Subject allocation and completion (API_CONTRACT v2.8 §15.6, §15.7)',
         const rows = await readXlsx(await (await fetch(store.facultyExport().downloadUrl)).arrayBuffer());
         const load = store.facultyLoad().find(l => l.allocations.length)!;
         const row = rows.find(r => r[2] === load.faculty.email)!;
-        expect(rows[0].slice(-2)).toEqual(['Subjects', 'Weekly Hours']);
+        expect(rows[0].slice(6, 8)).toEqual(['Subjects', 'Weekly Hours']);
         expect(rows.length).toBe(faculty.length + 1);
         expect(row[7]).toBe(String(load.weeklyHours));
         expect(row[6]).toContain(`Semester VII: ${load.allocations[0].courseCode}`);
-        expect(rows.find(r => r[2] === faculty[4].email)!.slice(-2)).toEqual(['', '0']);
+        expect(rows.find(r => r[2] === faculty[4].email)!.slice(6, 8)).toEqual(['', '0']);
       });
 
       it('exports the sign-in email log, one row per email', async () => {

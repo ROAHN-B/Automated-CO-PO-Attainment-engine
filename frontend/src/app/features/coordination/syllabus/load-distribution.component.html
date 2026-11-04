@@ -138,13 +138,13 @@
                   @if (!readOnly()) {
                     <td class="whitespace-nowrap px-2 py-1.5 text-right">
                       <button type="button" class="btn btn-ghost btn-sm" (click)="edit(x.index)" [disabled]="saving()" [attr.aria-label]="'Edit ' + (r.courseCode || 'course')">Edit</button>
-                      <button type="button" class="btn btn-ghost btn-icon h-8 w-8" (click)="move(x.index, -1)" [disabled]="saving() || !canMove(x.index, -1)" [attr.aria-label]="'Move ' + (r.courseCode || 'course') + ' up'">
+                      <button type="button" class="btn btn-ghost btn-icon h-8 w-8" (click)="move(x.index, -1)" [disabled]="saving() || !canMove(x.index, -1)" [attr.aria-label]="'Move ' + (r.courseCode || 'course') + ' up'" [title]="'Move ' + (r.courseCode || 'course') + ' up'">
                         <app-icon name="chevronDown" class="h-4 w-4 rotate-180" />
                       </button>
-                      <button type="button" class="btn btn-ghost btn-icon h-8 w-8" (click)="move(x.index, 1)" [disabled]="saving() || !canMove(x.index, 1)" [attr.aria-label]="'Move ' + (r.courseCode || 'course') + ' down'">
+                      <button type="button" class="btn btn-ghost btn-icon h-8 w-8" (click)="move(x.index, 1)" [disabled]="saving() || !canMove(x.index, 1)" [attr.aria-label]="'Move ' + (r.courseCode || 'course') + ' down'" [title]="'Move ' + (r.courseCode || 'course') + ' down'">
                         <app-icon name="chevronDown" class="h-4 w-4" />
                       </button>
-                      <button type="button" class="btn btn-ghost btn-icon h-8 w-8" (click)="deleting.set(x.index)" [disabled]="saving()" [attr.aria-label]="'Delete ' + (r.courseCode || 'course')">
+                      <button type="button" class="btn btn-danger-quiet btn-icon h-8 w-8" (click)="deleting.set(x.index)" [disabled]="saving()" [attr.aria-label]="'Delete ' + (r.courseCode || 'course')" [title]="'Delete ' + (r.courseCode || 'course')">
                         <app-icon name="close" class="h-4 w-4" />
                       </button>
                     </td>

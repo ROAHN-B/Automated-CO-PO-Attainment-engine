@@ -65,6 +65,11 @@ export const routes: Routes = [
         ]
       },
       { path: 'courses', redirectTo: 'dashboard', pathMatch: 'full' },
+      // Every faculty member: finalized student lists for what they teach (API_CONTRACT §21.4)
+      { path: 'student-records', title: 'Student records · OBE Engine', loadComponent: () => import('./features/faculty/student-records/student-reviews.component').then(m => m.StudentReviewsComponent) },
+      { path: 'student-records/:reviewId', title: 'Review student records · OBE Engine', loadComponent: () => import('./features/faculty/student-records/student-review.component').then(m => m.StudentReviewComponent) },
+      // A responsibility on the faculty account, not a role: the server limits it to the assigned class (§21.2, §21.3)
+      { path: 'class', title: 'Class management · OBE Engine', loadComponent: () => import('./features/class-coordination/class-workspace.component').then(m => m.ClassWorkspaceComponent) },
       {
         // Coordinator: semester setup for their department (API_CONTRACT v2.8 §15)
         path: 'coordination',
@@ -73,6 +78,7 @@ export const routes: Routes = [
           { path: '', redirectTo: 'semesters', pathMatch: 'full' },
           { path: 'semesters', title: 'Semester setup · OBE Engine', loadComponent: () => import('./features/coordination/coordination-dashboard.component').then(m => m.CoordinationDashboardComponent) },
           { path: 'faculty', title: 'Faculty · OBE Engine', loadComponent: () => import('./features/coordination/faculty/faculty-list.component').then(m => m.FacultyListComponent) },
+          { path: 'class-coordinators', title: 'Class Co-ordinators · OBE Engine', loadComponent: () => import('./features/coordination/class-coordinators/class-coordinators.component').then(m => m.ClassCoordinatorsComponent) },
           { path: 'outcomes', title: 'POs and PSOs · OBE Engine', loadComponent: () => import('./features/coordination/outcomes/outcomes.component').then(m => m.OutcomesComponent) },
           {
             path: 'semesters/:setupId',

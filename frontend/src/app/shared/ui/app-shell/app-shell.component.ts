@@ -1,9 +1,10 @@
 import { NgClass, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
-import { Component, DestroyRef, HostListener, PLATFORM_ID, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ClassCoordinationService } from '../../../core/services/class-coordination.service';
 import { IconComponent } from '../icon.component';
 import { ShellConfig } from './shell.config';
 
@@ -40,7 +41,7 @@ const COLLAPSE_KEY = 'obe.sidebar.collapsed';
       <!-- Mobile / tablet top bar -->
       <header class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-paper/90 px-3 backdrop-blur lg:hidden">
         <button type="button" class="btn btn-ghost btn-icon" (click)="mobileOpen.set(true)"
-                aria-label="Open navigation" [attr.aria-expanded]="mobileOpen()">
+                aria-label="Open navigation" title="Open navigation" [attr.aria-expanded]="mobileOpen()">
           <app-icon name="menu" class="h-5 w-5" />
         </button>
         <ng-container *ngTemplateOutlet="brand; context: { $implicit: false }" />
@@ -51,7 +52,7 @@ const COLLAPSE_KEY = 'obe.sidebar.collapsed';
           <div class="absolute inset-0 bg-ink/25 animate-fade-in" (click)="mobileOpen.set(false)"></div>
           <aside class="relative flex h-full w-[272px] max-w-[85vw] flex-col border-r border-line bg-surface shadow-pop animate-slide-in">
             <button type="button" class="btn btn-ghost btn-icon absolute right-2 top-3" (click)="mobileOpen.set(false)"
-                    aria-label="Close navigation">
+                    aria-label="Close navigation" title="Close navigation">
               <app-icon name="close" class="h-5 w-5" />
             </button>
             <ng-container *ngTemplateOutlet="sidebar; context: { $implicit: false }" />
@@ -87,7 +88,7 @@ const COLLAPSE_KEY = 'obe.sidebar.collapsed';
       </div>
 
       <nav class="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
-        @for (section of sections; track $index) {
+        @for (section of sections(); track section.label) {
           <div [class.mt-6]="!$first" [class.mt-1]="$first">
             @if (section.label) {
               @if (compact) {
@@ -127,10 +128,10 @@ const COLLAPSE_KEY = 'obe.sidebar.collapsed';
           </button>
         </div>
         <button type="button"
-                class="mt-1 hidden h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink-muted
+                class="mt-1 hidden h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-ink-soft
                        transition-colors duration-micro hover:bg-ink/[0.04] hover:text-ink lg:flex"
                 [class.justify-center]="compact" (click)="toggleCollapsed()"
-                [attr.aria-label]="compact ? 'Expand sidebar' : 'Collapse sidebar'" [attr.aria-pressed]="compact">
+                [attr.aria-label]="compact ? 'Expand sidebar' : 'Collapse sidebar'" [title]="compact ? 'Expand sidebar' : 'Collapse sidebar'" [attr.aria-pressed]="compact">
           <app-icon name="sidebar" class="h-[18px] w-[18px]" />
           @if (!compact) { <span>Collapse</span> }
         </button>
@@ -144,13 +145,17 @@ export class AppShellComponent {
 
   readonly config: ShellConfig = inject(ActivatedRoute).snapshot.data['shell'];
   /** Sections the signed-in user may see. */
-  readonly sections = this.config.sections.filter(s => !s.requiresRole || this.auth.hasRole(s.requiresRole));
+  private readonly classApi = inject(ClassCoordinationService);
+  readonly sections = computed(() => this.config.sections.filter(s =>
+    (!s.requiresRole || this.auth.hasRole(s.requiresRole)) && (!s.requiresClassCoordinator || this.classApi.isClassCoordinator())));
   /** The user card: the signed-in name when known, else the portal's placeholder. */
   readonly user = this.userCard();
   readonly collapsed = signal(this.readCollapsed());
   readonly mobileOpen = signal(false);
 
   constructor() {
+    // Being a Class Co-ordinator is data, not a role, so the sidebar has to ask.
+    if (this.config.sections.some(s => s.requiresClassCoordinator)) this.classApi.myClasses().subscribe({ error: () => undefined });
     inject(Router).events
       .pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed(inject(DestroyRef)))
       .subscribe(() => this.mobileOpen.set(false));

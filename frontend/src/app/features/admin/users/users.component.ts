@@ -70,7 +70,7 @@ import { UserFormDialogComponent } from './user-form-dialog.component';
         <div class="alert alert-info" role="status">
           <app-icon name="check" class="mt-0.5 h-4 w-4" [stroke]="2" />
           <p class="flex-1">{{ notice() }}</p>
-          <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="notice.set(null)" aria-label="Dismiss">
+          <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="notice.set(null)" aria-label="Dismiss" title="Dismiss">
             <app-icon name="close" class="h-4 w-4" />
           </button>
         </div>

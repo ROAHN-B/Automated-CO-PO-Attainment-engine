@@ -396,7 +396,7 @@
           Review the steps above. Approving writes these values to the workbook as <span class="font-semibold text-ink">“{{ r.scope.label }}”</span>.
         </p>
         <div class="flex gap-2">
-          <button type="button" class="btn btn-ghost" (click)="confirming.set('DISCARD')">Discard</button>
+          <button type="button" class="btn btn-danger-quiet" (click)="confirming.set('DISCARD')">Discard</button>
           <button type="button" class="btn btn-primary" (click)="confirming.set('APPROVE')">Approve &amp; update workbook</button>
         </div>
       </div>
@@ -442,7 +442,7 @@
           <h3 id="students-title" class="section-title">{{ co.code }} · students</h3>
           <p class="section-subtitle">Marks on this CO's questions. Above target = more than the target marks.</p>
         </div>
-        <button type="button" class="btn btn-ghost btn-icon" (click)="studentsFor.set(null)" aria-label="Close">
+        <button type="button" class="btn btn-ghost btn-icon" (click)="studentsFor.set(null)" aria-label="Close" title="Close">
           <app-icon name="close" class="h-5 w-5" />
         </button>
       </div>

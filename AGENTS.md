@@ -12,6 +12,8 @@ CONFIRMED
   11 POs and the department's 3 PSOs, subject allocation with email, acceptance tracking (confirmed 28 Oct 2026, see
   COORDINATOR below)
 - Coordinator threshold/target configuration
+- Class Co-ordinators, the official student database, Open Elective lists and the faculty's acceptance (frontend on the
+  mock, backend not started; see CLASS CO-ORDINATOR below)
 - CO attainment formula (confirmed 25 Oct 2026, see ATTAINMENT FORMULA below)
 - PO attainment formula (confirmed 25 Oct 2026, see ATTAINMENT FORMULA below)
 - Indirect attainment inputs (course exit, examiner and additional surveys per CO)
@@ -28,7 +30,7 @@ PENDING SPECIFICATION
 - Guest workflow
 
 DO NOT IMPLEMENT UNTIL SPECIFIED
-- Student features
+- Student features (a portal for students; student records kept by the Class Co-ordinator are confirmed)
 - HOD features
 - Guest features
 
@@ -103,6 +105,20 @@ COORDINATOR (API_CONTRACT §15)
   faculty member listing their subjects, with a set-password link (never a password) or a sign-in link.
 - Faculty accept each subject (first setup step, "Accept allocation"); there is no decline. The coordinator tracks
   Pending / Accepted per subject.
+
+CLASS CO-ORDINATOR (API_CONTRACT §21)
+- A responsibility on a normal faculty account, not a role or a login: an active assignment for one class (SY, TY or BE of
+  a department) and academic year, covering both semesters. They keep their subjects and faculty features.
+- The departmental Co-ordinator assigns them; a change adds a record and history is never overwritten. Each assignment
+  is emailed. Only the current Class Co-ordinator can open the class's records.
+- Students: draft -> validate -> finalize as a numbered, immutable revision -> faculty accept or request a correction ->
+  the workbook uses the accepted revision. Later changes need a revision; the last finalized one stays official until
+  then. A new revision never changes a workbook until its faculty member accepts it.
+- Open Electives need the official list. Electives come from the load distribution's options, so a Class Co-ordinator
+  sets choices and each elective's minimum and maximum, never subjects. An elective's faculty get only its students.
+- Teaching faculty see roll number, PRN, name and email only; parents' details and addresses stay with the Class
+  Co-ordinator. Faculty never keep their own student list: one authoritative source.
+- There is no notification centre: the pending reviews on the dashboard and "Student records" page are the in-app notice.
 
 FACULTY LIFECYCLE (API_CONTRACT §7.1)
 - Strictly ordered; the backend enforces locks (409 STAGE_LOCKED), the frontend only displays them.

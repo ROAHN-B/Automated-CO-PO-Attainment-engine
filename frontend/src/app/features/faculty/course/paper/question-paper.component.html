@@ -218,7 +218,7 @@
                     @if (q.attemptRule) { · best {{ q.attemptRule.attempt }} of {{ q.attemptRule.outOf }} }
                   </span>
                   @if (!readOnly()) {
-                    <button type="button" class="btn btn-ghost btn-icon btn-sm" [attr.aria-label]="'Remove ' + q.questionNo" (click)="draft.removeQuestion(qi)">
+                    <button type="button" class="btn btn-danger-quiet btn-icon btn-sm" [attr.aria-label]="'Remove ' + q.questionNo" [title]="'Remove ' + q.questionNo" (click)="draft.removeQuestion(qi)">
                       <app-icon name="close" class="h-4 w-4" />
                     </button>
                   }
@@ -283,7 +283,7 @@
                         </select>
                         <span class="hidden text-ink-muted 2xl:inline">· applies to every sub-question in this part</span>
                         @if (!readOnly() && q.parts!.length > 1) {
-                          <button type="button" class="btn btn-ghost btn-sm ml-auto" (click)="draft.removePart(qi, pi)">Remove part</button>
+                          <button type="button" class="btn btn-danger-quiet btn-sm ml-auto" (click)="draft.removePart(qi, pi)">Remove part</button>
                         }
                       </div>
                       <ul class="space-y-3">
@@ -379,7 +379,7 @@
                     @if (busy() === 'save') { <span class="spinner"></span> Saving… } @else { Save draft }
                   </button>
                   @if (draft.dirty()) {
-                    <button type="button" class="btn btn-ghost btn-sm" [disabled]="!!busy()" (click)="discardChanges()">Discard changes</button>
+                    <button type="button" class="btn btn-danger-quiet btn-sm" [disabled]="!!busy()" (click)="discardChanges()">Discard changes</button>
                   }
                   @if (p.status === 'ANALYSIS_READY' || hasReview()) {
                     <p class="text-xs text-ink-muted">Saving a change discards the current AI review; validate again afterwards.</p>
@@ -420,7 +420,10 @@
                         (click)="toggleRow(row.key)">
                       <td class="px-6 py-3">
                         <button type="button" class="text-left" [attr.aria-expanded]="openRow() === row.key" (click)="$event.stopPropagation(); toggleRow(row.key)">
-                          <span class="font-mono font-semibold text-ink">{{ rowLabel(v) }}</span>
+                          <span class="inline-flex items-center gap-1.5">
+                            <span class="font-mono font-semibold text-ink">{{ rowLabel(v) }}</span>
+                            <app-icon name="chevronDown" class="h-3.5 w-3.5 text-ink-muted transition-transform" [class.rotate-180]="openRow() === row.key" />
+                          </span>
                           <span class="mt-0.5 block max-w-md text-ink-soft" [class.line-clamp-2]="openRow() !== row.key">{{ row.text }}</span>
                         </button>
                         @if (v.mcqCheck; as m) {
@@ -575,7 +578,7 @@
                 [placeholder]="isMcq ? 'Which protocol provides authentication and encryption at the IP layer?' : 'Explain the IPsec architecture with the roles of AH and ESP.'"
                 (input)="draft.patchSub(path, { text: text($event) })"></textarea>
       @if (!readOnly()) {
-        <button type="button" class="btn btn-ghost btn-icon btn-sm mt-1" [attr.aria-label]="'Remove sub-question ' + s.label" (click)="draft.removeSub(path)">
+        <button type="button" class="btn btn-danger-quiet btn-icon btn-sm mt-1" [attr.aria-label]="'Remove sub-question ' + s.label" [title]="'Remove sub-question ' + s.label" (click)="draft.removeSub(path)">
           <app-icon name="close" class="h-4 w-4" />
         </button>
       }
@@ -609,7 +612,7 @@
             <input [id]="'qp-s-opt-' + path.qi + '-' + path.pi + '-' + path.si + '-' + oi" class="field-input h-9 flex-1" [value]="o.text" [disabled]="readOnly()"
                    [placeholder]="'Option ' + o.key" (input)="draft.setOption(path, oi, text($event))" />
             @if (!readOnly() && (s.options?.length ?? 0) > 2) {
-              <button type="button" class="btn btn-ghost btn-icon btn-sm" [attr.aria-label]="'Remove option ' + o.key" (click)="draft.removeOption(path, oi)">
+              <button type="button" class="btn btn-danger-quiet btn-icon btn-sm" [attr.aria-label]="'Remove option ' + o.key" [title]="'Remove option ' + o.key" (click)="draft.removeOption(path, oi)">
                 <app-icon name="close" class="h-3.5 w-3.5" />
               </button>
             }

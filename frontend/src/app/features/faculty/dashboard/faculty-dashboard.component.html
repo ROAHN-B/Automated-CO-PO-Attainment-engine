@@ -29,6 +29,17 @@
     </div>
   } @else if (data()) { @let d = data()!;
 
+    @if (pendingReviews().length; as n) {
+      <div class="alert mt-8 border-brand-200 bg-brand-50 text-ink" role="status">
+        <app-icon name="inbox" class="mt-0.5 h-4 w-4 text-brand" />
+        <div class="flex-1">
+          <p class="font-semibold">{{ n }} student {{ n === 1 ? 'list is' : 'lists are' }} waiting for your review</p>
+          <p class="mt-0.5 text-ink-soft">{{ pendingReviews()[0].className }}, {{ pendingReviews()[0].academicYear.name }}: revision {{ pendingReviews()[0].revision }}, {{ pendingReviews()[0].strength }} students.</p>
+        </div>
+        <a class="btn btn-outline btn-sm" routerLink="/faculty/student-records">Review</a>
+      </div>
+    }
+
     @if (d.offerings.length === 0) {
       <!-- Empty -->
       <div class="card mt-8 empty-state">

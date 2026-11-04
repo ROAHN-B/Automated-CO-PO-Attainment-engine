@@ -109,7 +109,7 @@
                     <textarea [id]="'obj-' + i" rows="2" class="field-textarea min-h-0 flex-1" [value]="o" [disabled]="readOnly()"
                               (input)="draft.setObjective(i, $any($event.target).value)"></textarea>
                     @if (!readOnly()) {
-                      <button type="button" class="btn btn-ghost btn-icon btn-sm mt-1.5" [attr.aria-label]="'Remove objective ' + (i + 1)"
+                      <button type="button" class="btn btn-danger-quiet btn-icon btn-sm mt-1.5" [attr.aria-label]="'Remove objective ' + (i + 1)" [title]="'Remove objective ' + (i + 1)"
                               (click)="draft.removeObjective(i)"><app-icon name="close" class="h-4 w-4" /></button>
                     }
                   </li>
@@ -152,7 +152,7 @@
                               placeholder="Explain the fundamental principles of…"
                               (input)="draft.patchCourseOutcome(i, { statement: $any($event.target).value })"></textarea>
                     @if (!readOnly()) {
-                      <button type="button" class="btn btn-ghost btn-icon btn-sm mt-1.5" [attr.aria-label]="'Remove ' + co.code"
+                      <button type="button" class="btn btn-danger-quiet btn-icon btn-sm mt-1.5" [attr.aria-label]="'Remove ' + co.code" [title]="'Remove ' + co.code"
                               (click)="draft.removeCourseOutcome(i)"><app-icon name="close" class="h-4 w-4" /></button>
                     }
                   </li>
@@ -203,7 +203,7 @@
                         <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">h</span>
                       </div>
                       @if (!readOnly()) {
-                        <button type="button" class="btn btn-ghost btn-icon btn-sm mt-1" [attr.aria-label]="'Remove unit ' + u.unitNumber"
+                        <button type="button" class="btn btn-danger-quiet btn-icon btn-sm mt-1" [attr.aria-label]="'Remove unit ' + u.unitNumber" [title]="'Remove unit ' + u.unitNumber"
                                 (click)="draft.removeUnit(i)"><app-icon name="close" class="h-4 w-4" /></button>
                       }
                     </div>
@@ -260,7 +260,7 @@
                         <textarea [id]="'out-text-' + i" rows="2" class="field-textarea min-h-0 min-w-[220px] flex-1 text-[13px]" [value]="o.statement"
                                   [disabled]="readOnly()" (input)="draft.patchProgramOutcome(i, { statement: $any($event.target).value })"></textarea>
                         @if (!readOnly()) {
-                          <button type="button" class="btn btn-ghost btn-icon btn-sm mt-1.5" [attr.aria-label]="'Remove ' + o.code"
+                          <button type="button" class="btn btn-danger-quiet btn-icon btn-sm mt-1.5" [attr.aria-label]="'Remove ' + o.code" [title]="'Remove ' + o.code"
                                   (click)="draft.removeProgramOutcome(i)"><app-icon name="close" class="h-4 w-4" /></button>
                         }
                       </li>
@@ -751,7 +751,7 @@
           Unsaved changes@if (mappingWillReset()) { · saving returns the mapping to draft }
         </p>
         <div class="flex gap-2">
-          <button type="button" class="btn btn-ghost btn-sm" [disabled]="!!busy()" (click)="discardChanges()">Discard</button>
+          <button type="button" class="btn btn-danger-quiet btn-sm" [disabled]="!!busy()" (click)="discardChanges()">Discard</button>
           <button type="button" class="btn btn-dark btn-sm" [disabled]="!!busy()" (click)="save()">
             @if (busy() === 'save') { <span class="spinner"></span> Saving… } @else { Save draft }
           </button>

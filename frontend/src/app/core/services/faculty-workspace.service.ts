@@ -29,7 +29,7 @@ import { FacultyWorkspaceMockStore, MockError } from '../mocks/faculty-workspace
 import { POE_DEMO, coordinationMock } from '../mocks/mock-backend';
 
 /** The signed-in user's email in mock mode (the real backend knows it from the token). */
-const signedInEmail = (): string | null => {
+export const signedInEmail = (): string | null => {
   try { return typeof localStorage === 'undefined' ? null : localStorage.getItem('user_email'); } catch { return null; }
 };
 

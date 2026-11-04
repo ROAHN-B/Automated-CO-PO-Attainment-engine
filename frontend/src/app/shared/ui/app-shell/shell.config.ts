@@ -11,6 +11,8 @@ export interface ShellNavSection {
   label?: string;
   /** Shown only to users holding this role (e.g. COORDINATOR). The server still checks every call. */
   requiresRole?: string;
+  /** Shown only to a faculty member who is a Class Co-ordinator (§21): a responsibility, not a role. */
+  requiresClassCoordinator?: boolean;
   items: ShellNavItem[];
 }
 
@@ -39,7 +41,15 @@ export const FACULTY_SHELL: ShellConfig = {
   sections: [
     {
       // "My courses" lives on the dashboard; each course opens its own workspace.
-      items: [{ label: 'My courses', route: '/faculty/dashboard', icon: 'home' }],
+      items: [
+        { label: 'My courses', route: '/faculty/dashboard', icon: 'home' },
+        { label: 'Student records', route: '/faculty/student-records', icon: 'inbox' },
+      ],
+    },
+    {
+      label: 'Class Co-ordinator',
+      requiresClassCoordinator: true,
+      items: [{ label: 'Class management', route: '/faculty/class', icon: 'grid' }],
     },
     {
       // The department coordinator's screens (API_CONTRACT §15), inside the faculty portal.
@@ -48,6 +58,7 @@ export const FACULTY_SHELL: ShellConfig = {
       items: [
         { label: 'Semester setup', route: '/faculty/coordination/semesters', icon: 'calendar' },
         { label: 'Faculty', route: '/faculty/coordination/faculty', icon: 'users' },
+        { label: 'Class Co-ordinators', route: '/faculty/coordination/class-coordinators', icon: 'book' },
         { label: 'POs & PSOs', route: '/faculty/coordination/outcomes', icon: 'shield' },
       ],
     },

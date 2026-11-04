@@ -97,10 +97,10 @@ interface Row { assessmentId: string; plannedDate: string; activityType: Activit
                       <div class="flex items-center gap-1">
                         <span class="numeral w-6 text-[17px]">{{ i + 1 }}</span>
                         @if (editable()) {
-                          <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="move(i, -1)" [disabled]="first || !!busy()" [attr.aria-label]="'Move ' + a.name + ' earlier'">
+                          <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="move(i, -1)" [disabled]="first || !!busy()" [attr.aria-label]="'Move ' + a.name + ' earlier'" [title]="'Move ' + a.name + ' earlier'">
                             <app-icon name="chevronDown" class="h-4 w-4 rotate-180" />
                           </button>
-                          <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="move(i, 1)" [disabled]="last || !!busy()" [attr.aria-label]="'Move ' + a.name + ' later'">
+                          <button type="button" class="btn btn-ghost btn-icon h-7 w-7" (click)="move(i, 1)" [disabled]="last || !!busy()" [attr.aria-label]="'Move ' + a.name + ' later'" [title]="'Move ' + a.name + ' later'">
                             <app-icon name="chevronDown" class="h-4 w-4" />
                           </button>
                         }

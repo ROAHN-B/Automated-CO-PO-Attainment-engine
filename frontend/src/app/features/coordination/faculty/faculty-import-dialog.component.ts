@@ -32,7 +32,7 @@ type ImportStage = 'pick' | 'reading' | 'preview' | 'importing' | 'done';
               }
             </p>
           </div>
-          <button type="button" class="btn btn-ghost btn-icon" (click)="close()" [disabled]="busy()" aria-label="Close">
+          <button type="button" class="btn btn-ghost btn-icon" (click)="close()" [disabled]="busy()" aria-label="Close" title="Close">
             <app-icon name="close" class="h-5 w-5" />
           </button>
         </div>

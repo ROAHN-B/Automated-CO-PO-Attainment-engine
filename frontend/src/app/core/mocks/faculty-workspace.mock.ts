@@ -158,7 +158,7 @@ export class FacultyWorkspaceMockStore {
       };
     },
     courseOutcomes: offeringId => this.courseOutcomes(offeringId),
-    rollNumbers: offeringId => this.courseData(offeringId).students.map((s: WorkbookStudentRow) => s.rollNumber),
+    rollNumbers: offeringId => this.studentRows(offeringId).map(s => s.rollNumber),
     onFinalized: id => this.marksheetFinalized(id),
   }, networkSecurityMarksheets());
   /** §10 question papers; confirming one generates its read-only marksheet. */
@@ -312,15 +312,15 @@ export class FacultyWorkspaceMockStore {
           p.code, run?.outcomeResults.find(x => x.code === p.code)?.attainment ?? null,
         ])),
       },
-      data: { blocks, studentCount: c.students.length },
+      data: { blocks, studentCount: this.studentRows(id).length },
     };
   }
 
   workbookStudents(id: string, page: number, size: number, search = ''): Page<WorkbookStudentRow> {
     this.workbook(id); // same 404 rules
     const term = search.trim().toLowerCase();
-    const all: WorkbookStudentRow[] = this.courseData(id).students.filter((s: any) =>
-      !term || s.rollNumber.toLowerCase().includes(term) || s.studentName.toLowerCase().includes(term));
+    const all = this.studentRows(id).filter(s =>
+      !term || s.rollNumber.toLowerCase().includes(term) || (s.studentName ?? '').toLowerCase().includes(term));
     return {
       content: clone(all.slice(page * size, page * size + size)),
       page, size, totalElements: all.length, totalPages: Math.max(1, Math.ceil(all.length / size)),
@@ -621,6 +621,19 @@ export class FacultyWorkspaceMockStore {
    * courses, otherwise built from the finalized CAM and the finalized
    * marksheets, with seeded marks for cycles whose marks are submitted.
    */
+  /**
+   * The workbook's students: the list its faculty member accepted (§21.4), keeping any
+   * marks already entered, or the demo roster until a list has been accepted.
+   */
+  private studentRows(offeringId: string): WorkbookStudentRow[] {
+    const rows: WorkbookStudentRow[] = this.courseData(offeringId).students;
+    const code = this.offerings.find(o => o.offeringId === offeringId)?.course.courseCode;
+    const roster = this.coordination.classes.acceptedRoster(this.me(), offeringId, code);
+    if (!roster) return rows;
+    const byRoll = new Map(rows.map(r => [r.rollNumber, r]));
+    return roster.map((s, i) => ({ ...(byRoll.get(s.rollNumber) ?? { marks: {} }), serial: i + 1, rollNumber: s.rollNumber, studentName: s.fullName }));
+  }
+
   private courseData(offeringId: string): any {
     if (F.courses[offeringId]) return F.courses[offeringId];
     const o = this.offerings.find(x => x.offeringId === offeringId)!;

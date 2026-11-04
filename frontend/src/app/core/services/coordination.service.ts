@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  coordination.service.ts  —  API_CONTRACT.md v2.8 §15 (coordinator)  [A]
+ *  coordination.service.ts  —  API_CONTRACT.md §15 (coordinator)  [A]
  * ============================================================================
  *  The department coordinator's semester setup. Step states, counts and
  *  validation come from the backend; this service only fetches and forwards.

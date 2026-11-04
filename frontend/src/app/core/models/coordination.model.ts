@@ -106,6 +106,8 @@ export interface FacultyMember {
   credentialStatus: CredentialStatus;
   /** Active allocations in the current academic year. */
   allocationCount: number;
+  /** Set while they are a Class Co-ordinator in the current academic year (§21.1). */
+  classCoordinator?: { className: string; academicYearName: string; semesterNumbers: number[] }[];
   createdAt: IsoDateTime;
 }
 

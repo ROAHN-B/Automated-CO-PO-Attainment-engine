@@ -21,7 +21,7 @@ import { CourseStepperComponent } from './course-stepper.component';
   providers: [CourseContext],
   template: `
     <div class="page-wide">
-      <a routerLink="/faculty/dashboard" class="inline-flex items-center gap-1 text-[13px] font-medium text-ink-muted transition-colors duration-micro hover:text-ink">
+      <a routerLink="/faculty/dashboard" class="inline-flex items-center gap-1 text-[13px] font-medium text-ink-soft underline decoration-line underline-offset-[3px] transition-colors duration-micro hover:text-ink hover:decoration-current">
         <app-icon name="chevronLeft" class="h-3.5 w-3.5" /> All courses
       </a>
 

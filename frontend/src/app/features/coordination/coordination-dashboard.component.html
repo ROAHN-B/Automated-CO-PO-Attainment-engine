@@ -19,10 +19,14 @@
         @for (t of semesterTypes; track t.type) {
           <label class="cursor-pointer">
             <input type="radio" name="crd-type" class="peer sr-only" [value]="t.type" [checked]="semesterType() === t.type" (change)="chooseType(t.type)" />
-            <span class="block rounded-xl border p-4 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand"
-                  [ngClass]="semesterType() === t.type ? 'border-ink bg-paper' : 'border-line hover:border-ink/40'">
-              <span class="block text-[15px] font-semibold text-ink">{{ t.label }}</span>
-              <span class="mt-0.5 block text-[13px] text-ink-muted">{{ t.months }}</span>
+            <span class="flex items-start justify-between gap-3 rounded-xl border p-4 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
+                  [ngClass]="semesterType() === t.type ? 'border-ink bg-paper' : 'border-ink/45 hover:border-ink hover:bg-paper'">
+              <span>
+                <span class="block text-[15px] font-semibold text-ink">{{ t.label }}</span>
+                <span class="mt-0.5 block text-[13px] text-ink-muted">{{ t.months }}</span>
+              </span>
+              @if (semesterType() === t.type) { <app-icon name="check" class="h-4 w-4 flex-shrink-0 text-ink" [stroke]="2.5" /> }
+              @else { <span class="h-4 w-4 flex-shrink-0 rounded-full border border-ink/45" aria-hidden="true"></span> }
             </span>
           </label>
         }
@@ -53,11 +57,12 @@
             @let saved = setupOf(o.semesterNumber);
             <label class="cursor-pointer">
               <input type="radio" name="crd-semester" class="peer sr-only" [value]="o.semesterNumber" [checked]="selectedSemester() === o.semesterNumber" (change)="chooseSemester(o.semesterNumber)" />
-              <span class="flex h-full flex-col gap-3 rounded-xl border p-4 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand"
-                    [ngClass]="selectedSemester() === o.semesterNumber ? 'border-ink bg-paper' : 'border-line hover:border-ink/40'">
+              <span class="flex h-full flex-col gap-3 rounded-xl border p-4 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
+                    [ngClass]="selectedSemester() === o.semesterNumber ? 'border-ink bg-paper' : 'border-ink/45 hover:border-ink hover:bg-paper'">
                 <span class="flex items-start justify-between gap-2">
                   <span class="numeral text-[30px]" aria-hidden="true">{{ o.code }}</span>
                   @if (selectedSemester() === o.semesterNumber) { <app-icon name="check" class="h-4 w-4 text-ink" [stroke]="2.5" /> }
+                  @else { <span class="h-4 w-4 rounded-full border border-ink/45" aria-hidden="true"></span> }
                 </span>
                 <span class="text-sm font-semibold text-ink">{{ o.label }}</span>
                 @if (saved) {

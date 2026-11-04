@@ -29,7 +29,7 @@ import { COLUMN_HELP, COLUMN_LABELS, categoryOption } from './load-helpers';
             <h3 id="lr-title" class="font-serif text-2xl font-light text-ink">{{ isNew() ? 'Add a course' : 'Edit ' + (row.courseCode || 'course') }}</h3>
             <p class="mt-1 text-sm text-ink-soft">One row of the load distribution, as printed in the syllabus.</p>
           </div>
-          <button type="button" class="btn btn-ghost btn-icon" (click)="close()" [disabled]="saving()" aria-label="Close">
+          <button type="button" class="btn btn-ghost btn-icon" (click)="close()" [disabled]="saving()" aria-label="Close" title="Close">
             <app-icon name="close" class="h-5 w-5" />
           </button>
         </div>
@@ -141,7 +141,7 @@ import { COLUMN_HELP, COLUMN_LABELS, categoryOption } from './load-helpers';
                             </select>
                             <input type="number" min="1" step="1" class="field-input h-9 text-right tnum" [(ngModel)]="it.count" [attr.aria-label]="labels[k] + ' item ' + (i + 1) + ' count'" />
                             <input type="number" min="0.5" step="0.5" class="field-input h-9 text-right tnum" [(ngModel)]="it.maxMarksEach" [attr.aria-label]="labels[k] + ' item ' + (i + 1) + ' marks each'" />
-                            <button type="button" class="btn btn-ghost btn-icon h-8 w-8" (click)="removeItem(k, i)" [attr.aria-label]="'Remove ' + labels[k] + ' item ' + (i + 1)">
+                            <button type="button" class="btn btn-danger-quiet btn-icon h-8 w-8" (click)="removeItem(k, i)" [attr.aria-label]="'Remove ' + labels[k] + ' item ' + (i + 1)" [title]="'Remove ' + labels[k] + ' item ' + (i + 1)">
                               <app-icon name="close" class="h-4 w-4" />
                             </button>
                           </li>
@@ -181,7 +181,7 @@ import { COLUMN_HELP, COLUMN_LABELS, categoryOption } from './load-helpers';
                     <input class="field-input h-9 text-[13px]" [(ngModel)]="o.courseName" placeholder="Course name" [attr.aria-label]="'Option ' + (j + 1) + ' name'" />
                     <input class="field-input h-9 text-[13px]" [(ngModel)]="o.offeringDepartment" placeholder="Taught by (other department)" [attr.aria-label]="'Option ' + (j + 1) + ' offering department'" />
                     <label class="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-soft"><input type="checkbox" [(ngModel)]="o.offered" /> Runs</label>
-                    <button type="button" class="btn btn-ghost btn-icon h-8 w-8" (click)="row.options!.splice(j, 1)" [attr.aria-label]="'Remove option ' + (j + 1)">
+                    <button type="button" class="btn btn-danger-quiet btn-icon h-8 w-8" (click)="row.options!.splice(j, 1)" [attr.aria-label]="'Remove option ' + (j + 1)" [title]="'Remove option ' + (j + 1)">
                       <app-icon name="close" class="h-4 w-4" />
                     </button>
                   </li>

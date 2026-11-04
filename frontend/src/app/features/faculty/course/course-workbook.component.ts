@@ -4,7 +4,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import { Page } from '../../../core/models/common.model';
+import { StudentDataStatus } from '../../../core/models/class-coordination.model';
 import { CourseWorkbook, WorkbookBlock, WorkbookStudentRow } from '../../../core/models/faculty-workspace.model';
+import { ClassCoordinationService } from '../../../core/services/class-coordination.service';
 import { FacultyWorkspaceService, WorkspaceError } from '../../../core/services/faculty-workspace.service';
 import { IconComponent } from '../../../shared/ui/icon.component';
 import { CourseContext } from './course-context';
@@ -32,6 +34,9 @@ export class CourseWorkbookComponent {
   readonly loading = signal(true);
   readonly error = signal<WorkspaceError | null>(null);
   readonly notice = signal('');
+  /** Which student list this workbook uses, and whether a newer one waits (WB-3). */
+  readonly studentData = signal<StudentDataStatus | null>(null);
+  private readonly classApi = inject(ClassCoordinationService);
 
   readonly students = signal<Page<WorkbookStudentRow> | null>(null);
   readonly studentsLoading = signal(false);
@@ -59,6 +64,10 @@ export class CourseWorkbookComponent {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.classApi.studentData(this.ctx.offeringId(), this.ctx.offering()?.course.courseCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: d => this.studentData.set(d),
+      error: () => this.studentData.set(null),
+    });
     this.api.workbook(this.ctx.offeringId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: wb => {
         this.wb.set(wb);

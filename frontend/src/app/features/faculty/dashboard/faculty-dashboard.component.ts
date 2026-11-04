@@ -2,7 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { StudentRecordReview } from '../../../core/models/class-coordination.model';
 import { FacultyDashboard, FacultyOffering } from '../../../core/models/faculty-workspace.model';
+import { ClassCoordinationService } from '../../../core/services/class-coordination.service';
 import { FacultyWorkspaceService, WorkspaceError } from '../../../core/services/faculty-workspace.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CURRENT_USER } from '../../../core/session/current-user';
@@ -22,6 +24,9 @@ import { groupStatus, lifecycleGroups, nextActionLink, phaseLabel, stepCounts } 
 })
 export class FacultyDashboardComponent {
   private readonly api = inject(FacultyWorkspaceService);
+  private readonly classApi = inject(ClassCoordinationService);
+  /** Finalized student lists waiting on this faculty member: their in-app notification (SRF-1). */
+  readonly pendingReviews = signal<StudentRecordReview[]>([]);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Greets the signed-in user by first name; the rest of the profile is still the mock. */
@@ -49,6 +54,11 @@ export class FacultyDashboardComponent {
     this.api.dashboard().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: d => { this.data.set(d); this.loading.set(false); },
       error: (e: WorkspaceError) => { this.error.set(e); this.loading.set(false); },
+    });
+    // Not a reason to fail the page: the courses still work without it.
+    this.classApi.myReviews().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => this.pendingReviews.set(r.filter(x => x.status === 'PENDING')),
+      error: () => this.pendingReviews.set([]),
     });
   }
 

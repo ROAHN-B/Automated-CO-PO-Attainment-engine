@@ -105,10 +105,11 @@
   }
 
   /* ── Links ────────────────────────────────────────────────────────────── */
-  /* Bronze text link with a trailing arrow that nudges on hover. */
+  /* Bronze text link with a trailing arrow that nudges on hover. The underline
+     says "link" without relying on the colour. */
   .link-accent {
-    @apply inline-flex items-center gap-1.5 font-semibold text-brand transition-colors duration-micro
-           hover:text-brand-800;
+    @apply inline-flex items-center gap-1.5 font-semibold text-brand underline decoration-brand/40 underline-offset-[3px]
+           transition-colors duration-micro hover:text-brand-800 hover:decoration-current;
   }
 
   /* ── Buttons (pills) ──────────────────────────────────────────────────── */
@@ -116,12 +117,13 @@
     @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold tracking-[-0.01em]
            transition-[background-color,background-position,border-color,color,transform] duration-base ease-smooth
            select-none whitespace-nowrap active:translate-y-px
-           disabled:cursor-not-allowed disabled:opacity-45 disabled:active:translate-y-0;
+           disabled:cursor-not-allowed disabled:active:translate-y-0;
   }
-  /* Primary: pale sky pill, black text. On hover a black fill slides across
-     from the left and the label turns white. */
+  /* Primary: pale sky pill with a deeper sky edge, black text. On hover a black
+     fill slides across from the left and the label turns white. The edge is a
+     border, not a shadow: a box-shadow here would remove the focus ring. */
   .btn-primary, .btn-ai {
-    @apply text-ink hover:text-white disabled:hover:text-ink;
+    @apply border border-sky-600 text-ink hover:border-ink hover:text-white;
     background-image: linear-gradient(90deg, #0B0B0C 50%, #A6D7F0 50%);
     background-size: 201% 100%;
     background-position: 100% 0;
@@ -129,11 +131,24 @@
   }
   .btn-primary:hover:not(:disabled), .btn-ai:hover:not(:disabled) { background-position: 0 0; }
   .btn-dark    { @apply bg-ink text-white hover:bg-ink-soft; }
-  .btn-outline { @apply border border-line bg-surface text-ink hover:border-ink; }
-  .btn-ghost   { @apply text-ink-soft hover:bg-paper-deep hover:text-ink; }
+  /* Secondary: a clear outline, 3:1 against white. */
+  .btn-outline { @apply border border-ink/45 bg-surface text-ink hover:border-ink hover:bg-paper-deep; }
+  /* Tertiary: a hairline pill, so it never reads as plain text. */
+  .btn-ghost   { @apply border border-line text-ink hover:border-ink/45 hover:bg-paper-deep; }
+  /* Destructive. Solid to confirm in a dialog, quiet for the action that leads there. */
   .btn-danger  { @apply bg-gap text-white hover:bg-gap/90; }
+  .btn-danger-quiet { @apply border border-gap/45 text-gap hover:border-gap hover:bg-gap-50; }
   .btn-sm      { @apply h-8 px-3.5 text-[13px]; }
   .btn-icon    { @apply h-9 w-9 px-0; }
+  /* Icon buttons repeat on every row, so they carry no pill until hovered. */
+  .btn-ghost.btn-icon { @apply border-transparent text-ink-soft hover:border-transparent hover:text-ink; }
+  .btn-danger-quiet.btn-icon { @apply border-transparent hover:border-transparent; }
+  /* Disabled looks the same for every variant: grey, flat, and never like an action. */
+  .btn:disabled {
+    @apply border-line bg-paper-deep text-ink-muted;
+    background-image: none;
+  }
+  .btn-icon:disabled { @apply border-transparent bg-transparent text-ink-faint; }
 
   /* Inline spinner for buttons: <span class="spinner"></span> */
   .spinner {
@@ -202,13 +217,15 @@
   /* Segmented tabs: <div class="tabs"><button class="tab tab-active">…</button></div> */
   .tabs { @apply inline-flex items-center gap-1 rounded-full border border-line bg-paper-deep p-1; }
   .tab {
-    @apply h-8 rounded-full px-3.5 text-[13px] font-medium text-ink-muted
-           transition-colors duration-micro ease-smooth hover:text-ink;
+    @apply h-8 rounded-full px-3.5 text-[13px] font-medium text-ink-soft
+           transition-colors duration-micro ease-smooth hover:bg-surface/70 hover:text-ink;
   }
-  .tab-active { @apply bg-surface text-ink shadow-card ring-1 ring-line; }
+  .tab-active { @apply bg-surface font-semibold text-ink shadow-card ring-1 ring-line hover:bg-surface; }
+  /* .tab-active's hairline ring would otherwise replace the focus ring. */
+  .tab:focus-visible { @apply ring-2 ring-ink ring-offset-2 ring-offset-paper; }
 
   /* ── Tables ───────────────────────────────────────────────────────────── */
-  .table-wrap { @apply overflow-x-auto; }
+  .table-wrap { @apply relative overflow-x-auto; }
   .data-table { @apply w-full border-collapse text-left text-sm; }
   .data-table thead { @apply sticky top-0 z-[1] bg-paper-deep; }
   .data-table tbody tr { @apply border-t border-line-soft transition-colors duration-micro hover:bg-paper-deep/60; }
