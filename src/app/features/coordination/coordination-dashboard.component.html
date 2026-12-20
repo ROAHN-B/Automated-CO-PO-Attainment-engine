@@ -1,0 +1,248 @@
+<div class="page stagger">
+
+  <header class="page-header" style="--i:0">
+    <div>
+      <p class="page-kicker">Coordination · {{ data()?.department?.departmentName ?? 'Your department' }}</p>
+      <h1 class="page-title">Semester setup</h1>
+      <p class="page-subtitle">Prepare each semester before teaching starts: the faculty, the syllabus, the outcomes, and who teaches what.</p>
+    </div>
+  </header>
+
+  <!-- Plan a semester: type, then academic year, then the semester -->
+  <section class="card mt-8 p-6" style="--i:1" aria-labelledby="crd-plan">
+    <h2 id="crd-plan" class="section-title">Plan a semester</h2>
+    <p class="section-subtitle">Choose the term and the academic year, then the semester. A semester already set up opens with its saved work; nothing is replaced.</p>
+
+    <fieldset class="mt-6">
+      <legend class="field-label">1. Semester type</legend>
+      <div class="mt-2 grid gap-3 sm:grid-cols-2">
+        @for (t of semesterTypes; track t.type) {
+          <label class="cursor-pointer">
+            <input type="radio" name="crd-type" class="peer sr-only" [value]="t.type" [checked]="semesterType() === t.type" (change)="chooseType(t.type)" />
+            <span class="flex items-start justify-between gap-3 rounded-xl border p-4 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
+                  [ngClass]="semesterType() === t.type ? 'border-ink bg-paper' : 'border-ink/45 hover:border-ink hover:bg-paper'">
+              <span>
+                <span class="block text-[15px] font-semibold text-ink">{{ t.label }}</span>
+                <span class="mt-0.5 block text-[13px] text-ink-muted">{{ t.months }}</span>
+              </span>
+              @if (semesterType() === t.type) { <app-icon name="check" class="h-4 w-4 flex-shrink-0 text-ink" [stroke]="2.5" /> }
+              @else { <span class="h-4 w-4 flex-shrink-0 rounded-full border border-ink/45" aria-hidden="true"></span> }
+            </span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <div class="field mt-6 max-w-xs">
+      <label class="field-label" for="crd-year">2. Academic year</label>
+      @if (years().length) {
+        <select id="crd-year" class="field-select" aria-describedby="crd-year-help" [ngModel]="yearId()" (ngModelChange)="changeYear($event)">
+          @for (y of years(); track y.academicYearId) {
+            <option [value]="y.academicYearId">{{ y.name }}{{ y.isCurrent ? ' (current)' : '' }}</option>
+          }
+        </select>
+        <p class="field-help" id="crd-year-help">Pick an earlier year to reopen its semesters. Your Super Admin adds new years.</p>
+      } @else if (loading()) {
+        <div class="skeleton h-11" aria-busy="true" aria-label="Loading academic years"></div>
+      } @else if (!error()) {
+        <p class="text-sm text-ink-soft" role="status">No academic years yet. Ask your Super Admin to add one.</p>
+      }
+    </div>
+
+    <fieldset class="mt-6">
+      <legend class="field-label">3. Semester</legend>
+      @if (semesterType()) {
+        <div class="mt-2 grid gap-3 md:grid-cols-3" [class.opacity-60]="loading()">
+          @for (o of options(); track o.semesterNumber) {
+            @let saved = setupOf(o.semesterNumber);
+            <label class="cursor-pointer">
+              <input type="radio" name="crd-semester" class="peer sr-only" [value]="o.semesterNumber" [checked]="selectedSemester() === o.semesterNumber" (change)="chooseSemester(o.semesterNumber)" />
+              <span class="flex h-full flex-col gap-3 rounded-xl border p-4 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2"
+                    [ngClass]="selectedSemester() === o.semesterNumber ? 'border-ink bg-paper' : 'border-ink/45 hover:border-ink hover:bg-paper'">
+                <span class="flex items-start justify-between gap-2">
+                  <span class="numeral text-[30px]" aria-hidden="true">{{ o.code }}</span>
+                  @if (selectedSemester() === o.semesterNumber) { <app-icon name="check" class="h-4 w-4 text-ink" [stroke]="2.5" /> }
+                  @else { <span class="h-4 w-4 rounded-full border border-ink/45" aria-hidden="true"></span> }
+                </span>
+                <span class="text-sm font-semibold text-ink">{{ o.label }}</span>
+                @if (saved) {
+                  <span class="chip self-start" [ngClass]="saved.status === 'COMPLETED' ? 'chip-neutral' : 'chip-brand'">{{ saved.status === 'COMPLETED' ? 'Completed' : 'In progress' }}</span>
+                } @else if (currentOverview()) {
+                  <span class="chip chip-neutral self-start text-ink-muted">Not started</span>
+                }
+              </span>
+            </label>
+          }
+        </div>
+      } @else {
+        <p class="mt-1 text-sm text-ink-muted">Choose the semester type to see its semesters.</p>
+      }
+    </fieldset>
+
+    @if (selectedOption(); as o) {
+      @let saved = setupOf(o.semesterNumber);
+      <div class="mt-6 flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between" role="status">
+        <div>
+          <p class="text-xs font-semibold text-brand">{{ selectedYearName() }} · {{ selectedTypeInfo()?.label }} ({{ selectedTypeInfo()?.months }})</p>
+          <p class="mt-1 font-serif text-2xl font-light text-ink">{{ o.label }}</p>
+          <p class="mt-1 text-sm text-ink-muted">
+            @if (saved) {
+              Already set up. It opens with its saved work.
+            } @else if (currentOverview()) {
+              Not set up yet in {{ selectedYearName() }}.
+            } @else {
+              Checking this semester…
+            }
+          </p>
+        </div>
+        @if (saved) {
+          <a class="btn btn-primary self-start sm:self-auto" [routerLink]="[saved.setupId]">
+            {{ saved.status === 'COMPLETED' ? 'Open semester' : 'Continue setup' }} <app-icon name="arrowRight" class="h-4 w-4" />
+          </a>
+        } @else {
+          <button type="button" class="btn btn-primary self-start sm:self-auto" [disabled]="!currentOverview()" (click)="openCreate(o.semesterNumber)">
+            <app-icon name="plus" class="h-4 w-4" /> Set up this semester
+          </button>
+        }
+      </div>
+    }
+  </section>
+
+  @if (loading() && !data()) {
+    <div class="mt-8 grid gap-6" aria-busy="true" aria-label="Loading semester setup">
+      <div class="skeleton h-28"></div>
+      <div class="skeleton h-96"></div>
+    </div>
+  } @else if (error()) { @let e = error()!;
+    <div class="alert alert-error mt-8" role="alert">
+      <app-icon name="alert" class="mt-0.5 h-4 w-4" />
+      <div class="flex-1">
+        <p class="font-semibold">{{ e.status === 403 ? 'You don’t coordinate a department' : 'Couldn’t load the semester setup' }}</p>
+        <p class="mt-0.5">{{ e.message }}</p>
+      </div>
+      @if (e.status !== 403) {
+        <button type="button" class="btn btn-outline btn-sm" (click)="load()">Try again</button>
+      }
+    </div>
+  } @else if (data()) { @let d = data()!;
+
+    <!-- The year at a glance -->
+    <section class="panel mt-8" style="--i:1" [attr.aria-label]="d.academicYear.name + ' at a glance'" [class.opacity-60]="loading()">
+      <div class="panel-grid grid-cols-2 lg:grid-cols-4">
+        <div class="panel-cell px-6 py-6">
+          <p class="stat-label">Faculty</p>
+          <p class="stat-value">{{ d.facultyCount }}</p>
+          <p class="stat-meta">active in the department</p>
+        </div>
+        <div class="panel-cell px-6 py-6">
+          <p class="stat-label">Semesters completed</p>
+          <p class="stat-value">{{ totals().completed }}<span class="text-ink-faint"> / {{ totals().started }}</span></p>
+          <p class="stat-meta">of those set up in {{ d.academicYear.name }}</p>
+        </div>
+        <div class="panel-cell px-6 py-6">
+          <p class="stat-label">Subjects assigned</p>
+          <p class="stat-value">{{ totals().assigned }}<span class="text-ink-faint"> / {{ totals().configured }}</span></p>
+          <p class="stat-meta">across every division</p>
+        </div>
+        <div class="panel-cell px-6 py-6">
+          <p class="stat-label">Accepted by faculty</p>
+          <p class="stat-value">{{ totals().accepted }}<span class="text-ink-faint"> / {{ totals().assigned }}</span></p>
+          <p class="stat-meta">allocations accepted</p>
+        </div>
+      </div>
+    </section>
+
+    @if (!d.outcomesComplete) {
+      <div class="alert alert-info mt-6" style="--i:2">
+        <app-icon name="shield" class="mt-0.5 h-4 w-4" />
+        <div>
+          <p class="font-semibold text-ink">The POs and PSOs aren’t complete</p>
+          <p class="mt-0.5">Every semester needs the 11 POs and the department’s 3 PSOs before its syllabus can be declared. <a routerLink="/faculty/coordination/outcomes" class="link-accent">Fill them in</a>.</p>
+        </div>
+      </div>
+    }
+
+    <!-- Saved semesters of other academic years stay one click away (CRD-34) -->
+    @if (recordsError()) {
+      <div class="alert alert-error mt-6" role="alert">
+        <app-icon name="alert" class="mt-0.5 h-4 w-4" />
+        <div class="flex-1"><p class="font-semibold">Couldn’t load your other semesters</p><p class="mt-0.5">{{ recordsError() }}</p></div>
+        <button type="button" class="btn btn-outline btn-sm" (click)="loadRecords()">Try again</button>
+      </div>
+    }
+    @if (otherYearRecords().length) {
+      <section class="mt-10" style="--i:4" aria-labelledby="crd-other-years">
+        <div class="mb-4">
+          <h2 id="crd-other-years" class="section-title">Semesters in other academic years</h2>
+          <p class="section-subtitle">Each keeps its own syllabus and allocations. Opening one changes nothing in the others.</p>
+        </div>
+        <ul class="card divide-y divide-line">
+          @for (r of otherYearRecords(); track r.setupId) {
+            <li class="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center">
+              <span class="numeral w-14 flex-shrink-0 text-[28px]" aria-hidden="true">{{ roman(r.semesterNumber) }}</span>
+              <div class="min-w-0 flex-1">
+                <p class="flex flex-wrap items-center gap-2">
+                  <span class="text-[15px] font-semibold text-ink">Semester {{ roman(r.semesterNumber) }} · {{ r.academicYear.name }}</span>
+                  <span class="chip" [ngClass]="r.status === 'COMPLETED' ? 'chip-neutral' : 'chip-brand'">{{ r.status === 'COMPLETED' ? 'Completed' : 'In progress' }}</span>
+                </p>
+                <p class="mt-0.5 text-[13px] text-ink-muted">{{ yearOfStudy(r.semesterNumber) }} · {{ termOf(r.semesterNumber) }}</p>
+              </div>
+              <a class="btn btn-outline btn-sm flex-shrink-0 self-start sm:self-auto" [routerLink]="[r.setupId]">
+                {{ r.status === 'COMPLETED' ? 'Open' : 'Continue' }}
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>
+
+<!-- Create a semester setup (CRD-13) -->
+@if (creating()) {
+  <div class="modal-backdrop" appBodyPortal (click)="closeCreate()">
+    <form class="modal max-w-lg" role="dialog" aria-modal="true" aria-labelledby="crd-create-title"
+          (click)="$event.stopPropagation()" (ngSubmit)="create()">
+      <div class="space-y-5 p-6">
+        <div>
+          <h3 id="crd-create-title" class="font-serif text-2xl font-light text-ink">Set up Semester {{ roman(newSemester ?? 0) }}</h3>
+          <p class="mt-1.5 text-sm text-ink-soft">{{ data()?.department?.departmentName }} · {{ data()?.academicYear?.name }} · {{ yearOfStudy(newSemester ?? 0) }}, {{ termOf(newSemester ?? 0).toLowerCase() }}</p>
+        </div>
+
+        <fieldset>
+          <legend class="field-label">Divisions</legend>
+          <div class="mt-1 space-y-2 text-sm text-ink">
+            <label class="flex items-center gap-2.5">
+              <input type="radio" name="hasDivisions" [(ngModel)]="hasDivisions" [value]="false" />
+              One class, no divisions
+            </label>
+            <label class="flex items-center gap-2.5">
+              <input type="radio" name="hasDivisions" [(ngModel)]="hasDivisions" [value]="true" />
+              Several divisions, each with its own faculty per subject
+            </label>
+          </div>
+          @if (hasDivisions) {
+            <div class="field mt-3">
+              <label class="sr-only" for="crd-divs">Division names</label>
+              <input id="crd-divs" name="divisions" class="field-input" [(ngModel)]="divisionsText" placeholder="A, B" />
+              <p class="field-help">Separate names with commas, e.g. A, B. You can change them until the allocation is completed.</p>
+            </div>
+          }
+        </fieldset>
+
+        @if (createError()) {
+          <div class="alert alert-error" role="alert">
+            <app-icon name="alert" class="mt-0.5 h-4 w-4" />
+            <p>{{ createError() }}</p>
+          </div>
+        }
+      </div>
+      <div class="flex justify-end gap-2 border-t border-line px-6 py-4">
+        <button type="button" class="btn btn-ghost" [disabled]="saving()" (click)="closeCreate()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving() || newSemester == null">
+          @if (saving()) { <span class="spinner"></span> Creating… } @else { Create semester }
+        </button>
+      </div>
+    </form>
+  </div>
+}
